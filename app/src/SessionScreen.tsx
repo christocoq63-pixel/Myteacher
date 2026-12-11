@@ -4,14 +4,16 @@ import {
   StartAudio,
   VideoTrack,
   useLocalParticipant,
+  useMediaDeviceSelect,
   useTextStream,
   useTrackVolume,
   useTranscriptions,
   useVoiceAssistant,
 } from '@livekit/components-react';
-import { Room, RoomEvent } from 'livekit-client';
+import { LocalAudioTrack, Room, RoomEvent } from 'livekit-client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Choice } from './choices';
+import { TeacherAvatar3D } from './TeacherAvatar3D';
 import { TeacherFace } from './TeacherFace';
 
 type Props = { choice: Choice; onEnd: () => void };
@@ -32,6 +34,7 @@ export function SessionScreen({ choice, onEnd }: Props) {
   const room = useMemo(() => new Room({ adaptiveStream: true, dynacast: true }), []);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,8 +49,13 @@ export function SessionScreen({ choice, onEnd }: Props) {
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         if (cancelled) return;
         await room.connect(data.serverUrl, data.token);
-        await room.localParticipant.setMicrophoneEnabled(true);
         if (!cancelled) setConnected(true);
+        try {
+          await room.localParticipant.setMicrophoneEnabled(true);
+        } catch (e) {
+          // Micro refusé ou absent : le cours continue, le prof reste audible.
+          if (!cancelled) setMicError(e instanceof Error ? e.message : String(e));
+        }
       } catch (e) {
         if (!cancelled) setError(e instanceof Error ? e.message : String(e));
       }
@@ -70,7 +78,15 @@ export function SessionScreen({ choice, onEnd }: Props) {
             <button onClick={onEnd}>Retour</button>
           </div>
         ) : (
-          <Classroom choice={choice} connected={connected} onEnd={onEnd} />
+          <>
+            {micError && (
+              <div className="card warn">
+                Micro indisponible ({micError}). Autorisez le micro dans la barre d’adresse du navigateur, puis
+                cliquez sur le bouton micro.
+              </div>
+            )}
+            <Classroom choice={choice} connected={connected} onEnd={onEnd} />
+          </>
         )}
         <RoomAudioRenderer />
         <StartAudio label="Toucher pour activer le son" className="start-audio" />
@@ -83,6 +99,7 @@ function Classroom({ choice, connected, onEnd }: { choice: Choice; connected: bo
   const { state, audioTrack, videoTrack } = useVoiceAssistant();
   const volume = useTrackVolume(audioTrack);
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
+  const [use3D, setUse3D] = useState(true);
 
   return (
     <>
@@ -94,6 +111,13 @@ function Classroom({ choice, connected, onEnd }: { choice: Choice; connected: bo
       <div className="stage">
         {videoTrack ? (
           <VideoTrack trackRef={videoTrack} className="avatar-video" />
+        ) : use3D ? (
+          <TeacherAvatar3D
+            audioTrack={audioTrack}
+            state={state}
+            name={choice.teacher_name}
+            onFail={() => setUse3D(false)}
+          />
         ) : (
           <TeacherFace volume={volume} state={state} name={choice.teacher_name} />
         )}
@@ -102,16 +126,51 @@ function Classroom({ choice, connected, onEnd }: { choice: Choice; connected: bo
       <Transcript />
 
       <footer className="controls">
+        <MicLevel />
         <button
           className={isMicrophoneEnabled ? 'mic on' : 'mic off'}
           onClick={() => localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
         >
           {isMicrophoneEnabled ? '🎙️ Micro ouvert' : '🔇 Micro coupé'}
         </button>
+        <MicSelect />
       </footer>
 
       <MetricsPanel />
     </>
+  );
+}
+
+// Barre de niveau : bouge quand l'élève parle (vérifie que le micro capte).
+function MicLevel() {
+  const { microphoneTrack, isMicrophoneEnabled } = useLocalParticipant();
+  const track = microphoneTrack?.track instanceof LocalAudioTrack ? microphoneTrack.track : undefined;
+  const level = useTrackVolume(track);
+  const pct = isMicrophoneEnabled ? Math.min(100, Math.round(level * 250)) : 0;
+  return (
+    <div className="mic-level" role="meter" aria-label="Niveau du micro" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+      <div className="mic-level-bar" style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+// Choix du micro (utile quand le navigateur prend le mauvais appareil).
+function MicSelect() {
+  const { devices, activeDeviceId, setActiveMediaDevice } = useMediaDeviceSelect({ kind: 'audioinput' });
+  if (devices.length < 2) return null;
+  return (
+    <select
+      className="mic-select"
+      aria-label="Choisir le micro"
+      value={activeDeviceId}
+      onChange={(e) => void setActiveMediaDevice(e.target.value)}
+    >
+      {devices.map((d, i) => (
+        <option key={d.deviceId} value={d.deviceId}>
+          {d.label || `Micro ${i + 1}`}
+        </option>
+      ))}
+    </select>
   );
 }
 

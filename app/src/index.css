@@ -44,7 +44,13 @@ button { font: inherit; cursor: pointer; }
 .line { margin: 0; padding: 8px 12px; border-radius: 14px; max-width: 85%; line-height: 1.4; }
 .line.prof { background: #fff; align-self: flex-start; }
 .line.me { background: var(--navy); color: #fff; align-self: flex-end; }
-.controls { display: flex; justify-content: center; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.mic-level { width: 90px; height: 8px; border-radius: 4px; background: #ddd3c2; overflow: hidden; }
+.mic-level-bar { height: 100%; background: #2f8f5b; transition: width 80ms linear; }
+.mic-select { max-width: 180px; padding: 6px 8px; border-radius: 10px; border: 1px solid #c9bda8; background: #fff; font: inherit; font-size: 0.85rem; }
+.avatar3d { position: relative; width: 100%; height: min(52vh, 420px); }
+.avatar3d-canvas { position: absolute; inset: 0; }
+.avatar3d-loading { position: absolute; inset: 0; display: grid; place-items: center; color: #1e3a5f; font-size: 0.95rem; }
 .mic { border: 0; border-radius: 999px; padding: 12px 22px; font-weight: 600; }
 .mic.on { background: var(--navy); color: #fff; }
 .mic.off { background: #fee2e2; color: #991b1b; }
@@ -52,3 +58,5 @@ button { font: inherit; cursor: pointer; }
 .breakdown { display: flex; flex-wrap: wrap; gap: 10px; }
 .card.error { background: #fff; border-radius: 16px; padding: 16px; border: 1px solid #fecaca; }
 .start-audio { position: fixed; inset: auto 16px 16px; padding: 14px; border-radius: 14px; border: 0; background: var(--coral); color: #fff; }
+
+.card.warn { background: #fff4e0; border: 1px solid #e8b45a; color: #6b4a12; font-size: 0.9rem; }

@@ -40,5 +40,7 @@ export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, '../agent', ''), ...loadEnv(mode, process.cwd(), '') };
   return {
     plugins: [react(), devTokenEndpoint(env)],
+    // TalkingHead charge ses modules (worklet) par URL relative : ne pas le pré-empaqueter.
+    optimizeDeps: { exclude: ['@met4citizen/talkinghead'] },
   };
 });
