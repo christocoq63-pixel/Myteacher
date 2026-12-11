@@ -13,6 +13,7 @@ import {
 import { LocalAudioTrack, Room, RoomEvent } from 'livekit-client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Choice } from './choices';
+import { teacherById } from './catalog';
 import { TeacherAvatar3D } from './TeacherAvatar3D';
 import { TeacherFace } from './TeacherFace';
 
@@ -115,11 +116,11 @@ function Classroom({ choice, connected, onEnd }: { choice: Choice; connected: bo
           <TeacherAvatar3D
             audioTrack={audioTrack}
             state={state}
-            name={choice.teacher_name}
+            name={teacherById(choice.teacher).name}
             onFail={() => setUse3D(false)}
           />
         ) : (
-          <TeacherFace volume={volume} state={state} name={choice.teacher_name} />
+          <TeacherFace volume={volume} state={state} name={teacherById(choice.teacher).name} />
         )}
       </div>
 

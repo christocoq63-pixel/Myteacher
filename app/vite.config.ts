@@ -42,5 +42,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), devTokenEndpoint(env)],
     // TalkingHead charge ses modules (worklet) par URL relative : ne pas le pré-empaqueter.
     optimizeDeps: { exclude: ['@met4citizen/talkinghead'] },
+    // Le catalogue des profs est partagé avec l'agent (../shared).
+    server: { fs: { allow: ['.', '../shared'] } },
   };
 });

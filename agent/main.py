@@ -24,7 +24,7 @@ from livekit.agents import (
 )
 from livekit.plugins import anthropic, azure, deepgram, elevenlabs, mistralai, silero, simli
 
-from config import LANGUAGES, LLMS, SessionConfig, env
+from config import LANGUAGES, LLMS, MAX_ENDPOINTING_DELAY, SessionConfig, env
 from costs import CostTracker
 from prompts import build_greeting_instructions, build_instructions
 
@@ -52,13 +52,19 @@ def make_llm(cfg: SessionConfig):
 
 def make_tts(cfg: SessionConfig):
     lang = LANGUAGES[cfg.lang]
+    voice = cfg.voice()
     if cfg.tts == "elevenlabs":
         return elevenlabs.TTS(
             voice_id=env("ELEVENLABS_VOICE_ID") or "hpp4J3VqNfWAUOO0d1Us",
             model="eleven_flash_v2_5",
             language=lang["eleven"],
         )
-    return azure.TTS(voice=lang["azure"])
+    if cfg.tts == "deepgram":
+        if voice.get("aura"):
+            return deepgram.TTS(model=voice["aura"])
+        log.info("Pas de voix Aura-2 pour %s / %s : voix Azure utilisée", cfg.teacher, cfg.accent)
+        cfg.tts = "azure"  # pour que le coût affiché corresponde à la voix réelle
+    return azure.TTS(voice=voice["azure"])
 
 
 class Prof(Agent):
@@ -90,7 +96,11 @@ async def entrypoint(ctx: JobContext) -> None:
         stt=make_stt(cfg),
         llm=make_llm(cfg),
         tts=make_tts(cfg),
-        preemptive_generation=True,  # commence à réfléchir pendant que l'élève finit sa phrase
+        turn_handling={
+            # Commence à réfléchir ET à préparer la voix pendant que l'élève finit sa phrase.
+            "preemptive_generation": {"enabled": True, "preemptive_tts": True},
+            "endpointing": {"min_delay": 0.4, "max_delay": MAX_ENDPOINTING_DELAY[cfg.level]},
+        },
     )
 
     tracker = CostTracker(cfg)
@@ -114,12 +124,14 @@ async def entrypoint(ctx: JobContext) -> None:
     ctx.add_shutdown_callback(_on_shutdown)
 
     if cfg.avatar == "simli":
-        api_key, face_id = env("SIMLI_API_KEY"), env("SIMLI_FACE_ID")
+        # Le visage vient du prof choisi ; SIMLI_FACE_ID sert seulement de secours.
+        api_key = env("SIMLI_API_KEY")
+        face_id = cfg.teacher_info.get("simli_face") or env("SIMLI_FACE_ID")
         if api_key and face_id:
             avatar = simli.AvatarSession(simli_config=simli.SimliConfig(api_key=api_key, face_id=face_id))
             await avatar.start(session, room=ctx.room)
         else:
-            log.warning("Avatar Simli demandé mais SIMLI_API_KEY / SIMLI_FACE_ID absents : voix seule.")
+            log.warning("Avatar Simli demandé mais SIMLI_API_KEY absente : voix seule.")
 
     await session.start(agent=Prof(cfg), room=ctx.room)
 

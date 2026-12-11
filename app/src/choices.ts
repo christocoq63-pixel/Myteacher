@@ -8,12 +8,13 @@ export type Choice = {
   llm: string;
   tts: string;
   avatar: string;
-  teacher_name: string;
+  teacher: string; // id dans shared/teachers.json
+  accent: string; // id d'accent pour la langue choisie
 };
 
 type Option = { value: string; label: string; hint?: string };
 
-export const OPTIONS: Record<Exclude<keyof Choice, 'teacher_name'>, { label: string; options: Option[] }> = {
+export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent'>, { label: string; options: Option[] }> = {
   lang: {
     label: 'Langue à apprendre',
     options: [
@@ -56,6 +57,7 @@ export const OPTIONS: Record<Exclude<keyof Choice, 'teacher_name'>, { label: str
     label: 'Voix',
     options: [
       { value: 'azure', label: 'Azure Neural', hint: '≈ 15 $ / million de caractères' },
+      { value: 'deepgram', label: 'Deepgram Aura-2', hint: 'la plus rapide · pas de portugais' },
       { value: 'elevenlabs', label: 'ElevenLabs Flash', hint: 'plus naturelle, plus chère' },
     ],
   },
@@ -73,7 +75,8 @@ export const DEFAULT_CHOICE: Choice = {
   level: 'beginner',
   native: 'fr',
   llm: 'claude-haiku',
-  tts: 'azure',
+  tts: 'deepgram',
   avatar: 'local',
-  teacher_name: 'Emma',
+  teacher: 'anna',
+  accent: 'en-US',
 };

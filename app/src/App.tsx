@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { TEACHERS, accentsFor, validAccent } from './catalog';
 import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
 import { SessionScreen } from './SessionScreen';
 
@@ -6,7 +7,9 @@ const STORAGE_KEY = 'prototype:choice';
 
 function loadChoice(): Choice {
   try {
-    return { ...DEFAULT_CHOICE, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
+    const c: Choice = { ...DEFAULT_CHOICE, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
+    if (!TEACHERS.some((t) => t.id === c.teacher)) c.teacher = DEFAULT_CHOICE.teacher;
+    return { ...c, accent: validAccent(c.lang, c.accent) };
   } catch {
     return DEFAULT_CHOICE;
   }
@@ -18,6 +21,7 @@ export default function App() {
 
   const update = (key: keyof Choice, value: string) => {
     const next = { ...choice, [key]: value };
+    next.accent = validAccent(next.lang, next.accent); // nouvelle langue → accent valide
     setChoice(next);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   };
@@ -29,13 +33,28 @@ export default function App() {
       <h1>MyTeacher <small>prototype</small></h1>
       <p className="lead">Choisis la combinaison à tester, puis parle avec ton prof.</p>
 
-      <label className="field">
-        <span>Prénom du prof</span>
-        <input value={choice.teacher_name} maxLength={30} onChange={(e) => update('teacher_name', e.target.value)} />
-      </label>
+      <fieldset className="field">
+        <legend>Ton prof</legend>
+        <div className="teachers">
+          {TEACHERS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={choice.teacher === t.id ? `teacher-card ${t.gender} selected` : `teacher-card ${t.gender}`}
+              onClick={() => update('teacher', t.id)}
+              aria-pressed={choice.teacher === t.id}
+            >
+              <span className="teacher-initial" aria-hidden="true">{t.name[0]}</span>
+              <span className="teacher-name">{t.name}</span>
+              <small>{t.gender === 'female' ? 'voix féminine' : 'voix masculine'}</small>
+            </button>
+          ))}
+        </div>
+      </fieldset>
 
       {(Object.keys(OPTIONS) as (keyof typeof OPTIONS)[]).map((key) => (
-        <fieldset key={key} className="field">
+        <Fragment key={key}>
+        <fieldset className="field">
           <legend>{OPTIONS[key].label}</legend>
           <div className="chips">
             {OPTIONS[key].options.map((o) => (
@@ -52,6 +71,25 @@ export default function App() {
             ))}
           </div>
         </fieldset>
+        {key === 'lang' && accentsFor(choice.lang).length > 1 && (
+          <fieldset className="field">
+            <legend>Accent</legend>
+            <div className="chips">
+              {accentsFor(choice.lang).map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  className={choice.accent === a.id ? 'chip selected' : 'chip'}
+                  onClick={() => update('accent', a.id)}
+                  aria-pressed={choice.accent === a.id}
+                >
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        </Fragment>
       ))}
 
       <button className="start" onClick={() => setInSession(true)}>Commencer le cours</button>

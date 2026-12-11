@@ -10,26 +10,40 @@ from __future__ import annotations
 import json
 import os
 from dataclasses import dataclass
+from pathlib import Path
+
+# ─── Catalogue des profs et des accents (partagé avec l'appli) ───────────────
+CATALOG = json.loads((Path(__file__).resolve().parent.parent / "shared" / "teachers.json").read_text(encoding="utf-8"))
+TEACHERS: dict[str, dict] = {t["id"]: t for t in CATALOG["teachers"]}
+ACCENTS: dict[str, dict[str, dict]] = {
+    lang: {a["id"]: a for a in accents} for lang, accents in CATALOG["accents"].items()
+}
+DEFAULT_TEACHER = CATALOG["teachers"][0]["id"]
 
 # ─── Langues enseignées ──────────────────────────────────────────────────────
 # stt   : code langue pour Deepgram ("multi" = l'élève peut mélanger avec sa
 #         langue maternelle ; le créole n'existe pas → on transcrit en français)
-# azure : voix Azure Neural utilisée pour le prof
 # eleven: code langue passé à ElevenLabs (le créole est lu avec une voix FR,
 #         comme dans l'appli actuelle — à améliorer plus tard)
+# Les voix (par prof et par accent) sont dans le catalogue partagé
+# shared/teachers.json, lu aussi par l'appli.
 LANGUAGES: dict[str, dict[str, str]] = {
-    "en": {"name": "English", "stt": "multi", "azure": "en-US-AvaMultilingualNeural", "eleven": "en"},
-    "es": {"name": "Spanish", "stt": "multi", "azure": "es-ES-ElviraNeural", "eleven": "es"},
-    "de": {"name": "German", "stt": "multi", "azure": "de-DE-KatjaNeural", "eleven": "de"},
-    "it": {"name": "Italian", "stt": "multi", "azure": "it-IT-ElsaNeural", "eleven": "it"},
-    "pt": {"name": "Portuguese", "stt": "multi", "azure": "pt-BR-FranciscaNeural", "eleven": "pt"},
-    "fr": {"name": "French", "stt": "multi", "azure": "fr-FR-DeniseNeural", "eleven": "fr"},
-    "mfe": {"name": "Mauritian Creole (Kreol Morisien)", "stt": "fr", "azure": "fr-FR-DeniseNeural", "eleven": "fr"},
+    "en": {"name": "English", "stt": "multi", "eleven": "en"},
+    "es": {"name": "Spanish", "stt": "multi", "eleven": "es"},
+    "de": {"name": "German", "stt": "multi", "eleven": "de"},
+    "it": {"name": "Italian", "stt": "multi", "eleven": "it"},
+    "pt": {"name": "Portuguese", "stt": "multi", "eleven": "pt"},
+    "fr": {"name": "French", "stt": "multi", "eleven": "fr"},
+    "mfe": {"name": "Mauritian Creole (Kreol Morisien)", "stt": "fr", "eleven": "fr"},
 }
 
 NATIVE_LANGUAGES = {"fr": "French", "en": "English", "es": "Spanish", "pt": "Portuguese", "de": "German"}
 
 LEVELS = ("beginner", "intermediate", "advanced")
+
+# Silence (s) au-delà duquel on considère que l'élève a fini sa phrase.
+# Un débutant cherche ses mots : on l'attend plus longtemps.
+MAX_ENDPOINTING_DELAY = {"beginner": 2.0, "intermediate": 1.6, "advanced": 1.3}
 
 # ─── Cerveaux (LLM) disponibles ──────────────────────────────────────────────
 LLMS = {
@@ -38,7 +52,7 @@ LLMS = {
     "mistral-medium": {"provider": "mistral", "model": "mistral-medium-latest"},
 }
 
-TTS_PROVIDERS = ("azure", "elevenlabs")
+TTS_PROVIDERS = ("azure", "elevenlabs", "deepgram")
 AVATARS = ("local", "simli")  # local = avatar dessiné sur l'appareil (0 € / min)
 
 # ─── Grille de prix (USD) — ORDRES DE GRANDEUR À VÉRIFIER ────────────────────
@@ -51,7 +65,7 @@ PRICES = {
         "mistral-medium-latest": {"in": 0.40, "cached_in": 0.40, "cache_write": 0.40, "out": 2.00},
     },
     "stt_per_min": {"deepgram": 0.0077},
-    "tts_per_char": {"azure": 15.0 / 1_000_000, "elevenlabs": 0.10 / 1000},
+    "tts_per_char": {"azure": 15.0 / 1_000_000, "elevenlabs": 0.10 / 1000, "deepgram": 0.030 / 1000},
     "avatar_per_min": {"local": 0.0, "simli": 0.01},
     "livekit_per_min": 0.01,  # minute d'agent + bande passante, estimation
 }
@@ -65,7 +79,26 @@ class SessionConfig:
     llm: str = "claude-haiku"
     tts: str = "azure"
     avatar: str = "local"
-    teacher_name: str = "Emma"
+    teacher: str = DEFAULT_TEACHER
+    accent: str = ""  # vide → premier accent de la langue
+
+    @property
+    def teacher_info(self) -> dict:
+        return TEACHERS[self.teacher]
+
+    @property
+    def teacher_name(self) -> str:
+        return self.teacher_info["name"]
+
+    @property
+    def accent_info(self) -> dict:
+        return ACCENTS[self.lang][self.accent]
+
+    def voice(self) -> dict:
+        """Voix du prof pour cet accent : {"aura": ..., "azure": ...} (aura optionnelle)."""
+        t = self.teacher_info
+        voices = self.accent_info["voices"][t["gender"]]
+        return voices[t["slot"] % len(voices)]
 
     @classmethod
     def from_metadata(cls, raw: str | None) -> "SessionConfig":
@@ -89,9 +122,10 @@ class SessionConfig:
             cfg.tts = data["tts"]
         if data.get("avatar") in AVATARS:
             cfg.avatar = data["avatar"]
-        name = str(data.get("teacher_name") or "").strip()
-        if name and len(name) <= 30:
-            cfg.teacher_name = name
+        if data.get("teacher") in TEACHERS:
+            cfg.teacher = data["teacher"]
+        accents = ACCENTS[cfg.lang]
+        cfg.accent = data["accent"] if data.get("accent") in accents else next(iter(accents))
         return cfg
 
 

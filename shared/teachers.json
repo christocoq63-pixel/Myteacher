@@ -1,0 +1,202 @@
+{
+  "_comment": "Catalogue des profs et des accents, lu par l'appli (app/) ET par l'agent (agent/). Chaque prof a un prénom, un visage Simli et une place (slot) dans la liste de voix de son genre : pour un accent donné, le prof prend la voix voices[genre][slot] (modulo la taille de la liste). 'aura' = voix Deepgram Aura-2 (rapide) ; si absente, la voix 'azure' est utilisée. Visages : https://docs.simli.com/api-reference/preset-faces ; voix : https://developers.deepgram.com/docs/tts-models et la liste Azure.",
+  "teachers": [
+    { "id": "anna", "name": "Anna", "gender": "female", "slot": 0, "simli_face": "14c60d62-6ebf-424d-b626-1f4f91c33b04" },
+    { "id": "claire", "name": "Claire", "gender": "female", "slot": 1, "simli_face": "5a83913c-411b-4afd-8432-b7d685e2aee6" },
+    { "id": "sophie", "name": "Sophie", "gender": "female", "slot": 2, "simli_face": "99126e69-c224-404c-9aed-80805c1c9a94" },
+    { "id": "lukas", "name": "Lukas", "gender": "male", "slot": 0, "simli_face": "a36d66df-a23d-4569-996b-d0e990019857" },
+    { "id": "daniel", "name": "Daniel", "gender": "male", "slot": 1, "simli_face": "03ce3ee8-db97-4150-a333-8f643d48fee9" },
+    { "id": "mateo", "name": "Mateo", "gender": "male", "slot": 2, "simli_face": "99767950-9d68-4783-a305-9118006d3363" }
+  ],
+  "accents": {
+    "en": [
+      {
+        "id": "en-US", "label": "Américain", "prompt": "American English",
+        "voices": {
+          "female": [
+            { "aura": "aura-2-thalia-en", "azure": "en-US-AvaMultilingualNeural" },
+            { "aura": "aura-2-andromeda-en", "azure": "en-US-EmmaMultilingualNeural" },
+            { "aura": "aura-2-helena-en", "azure": "en-US-AmandaMultilingualNeural" }
+          ],
+          "male": [
+            { "aura": "aura-2-apollo-en", "azure": "en-US-AndrewMultilingualNeural" },
+            { "aura": "aura-2-orion-en", "azure": "en-US-BrianMultilingualNeural" },
+            { "aura": "aura-2-arcas-en", "azure": "en-US-AdamMultilingualNeural" }
+          ]
+        }
+      },
+      {
+        "id": "en-GB", "label": "Britannique", "prompt": "British English (British spelling and vocabulary)",
+        "voices": {
+          "female": [
+            { "aura": "aura-2-pandora-en", "azure": "en-GB-SoniaNeural" },
+            { "azure": "en-GB-AdaMultilingualNeural" },
+            { "azure": "en-GB-LibbyNeural" }
+          ],
+          "male": [
+            { "aura": "aura-2-draco-en", "azure": "en-GB-RyanNeural" },
+            { "azure": "en-GB-OllieMultilingualNeural" },
+            { "azure": "en-GB-AlfieNeural" }
+          ]
+        }
+      },
+      {
+        "id": "en-AU", "label": "Australien", "prompt": "Australian English",
+        "voices": {
+          "female": [
+            { "aura": "aura-2-theia-en", "azure": "en-AU-NatashaNeural" },
+            { "azure": "en-AU-FreyaNeural" },
+            { "azure": "en-AU-ElsieNeural" }
+          ],
+          "male": [
+            { "aura": "aura-2-hyperion-en", "azure": "en-AU-WilliamMultilingualNeural" },
+            { "azure": "en-AU-DarrenNeural" },
+            { "azure": "en-AU-NeilNeural" }
+          ]
+        }
+      }
+    ],
+    "es": [
+      {
+        "id": "es-ES", "label": "Espagne", "prompt": "Castilian Spanish from Spain",
+        "voices": {
+          "female": [
+            { "aura": "aura-2-diana-es", "azure": "es-ES-ElviraNeural" },
+            { "aura": "aura-2-carina-es", "azure": "es-ES-XimenaMultilingualNeural" },
+            { "aura": "aura-2-silvia-es", "azure": "es-ES-IreneNeural" }
+          ],
+          "male": [
+            { "aura": "aura-2-alvaro-es", "azure": "es-ES-AlvaroNeural" },
+            { "aura": "aura-2-nestor-es", "azure": "es-ES-TristanMultilingualNeural" },
+            { "azure": "es-ES-DarioNeural" }
+          ]
+        }
+      },
+      {
+        "id": "es-MX", "label": "Mexique", "prompt": "Mexican Spanish",
+        "voices": {
+          "female": [
+            { "aura": "aura-2-estrella-es", "azure": "es-MX-DaliaNeural" },
+            { "aura": "aura-2-olivia-es", "azure": "es-MX-CarlotaNeural" },
+            { "aura": "aura-2-selena-es", "azure": "es-MX-MarinaNeural" }
+          ],
+          "male": [
+            { "aura": "aura-2-javier-es", "azure": "es-MX-JorgeNeural" },
+            { "aura": "aura-2-luciano-es", "azure": "es-MX-GerardoNeural" },
+            { "aura": "aura-2-valerio-es", "azure": "es-MX-LibertoNeural" }
+          ]
+        }
+      }
+    ],
+    "de": [
+      {
+        "id": "de-DE", "label": "Allemagne", "prompt": "standard German from Germany",
+        "voices": {
+          "female": [
+            { "aura": "aura-2-viktoria-de", "azure": "de-DE-KatjaNeural" },
+            { "aura": "aura-2-elara-de", "azure": "de-DE-SeraphinaMultilingualNeural" },
+            { "aura": "aura-2-aurelia-de", "azure": "de-DE-AmalaNeural" }
+          ],
+          "male": [
+            { "aura": "aura-2-julius-de", "azure": "de-DE-ConradNeural" },
+            { "aura": "aura-2-fabian-de", "azure": "de-DE-FlorianMultilingualNeural" },
+            { "azure": "de-DE-KillianNeural" }
+          ]
+        }
+      }
+    ],
+    "it": [
+      {
+        "id": "it-IT", "label": "Italie", "prompt": "standard Italian",
+        "voices": {
+          "female": [
+            { "aura": "aura-2-livia-it", "azure": "it-IT-ElsaNeural" },
+            { "aura": "aura-2-melia-it", "azure": "it-IT-IsabellaNeural" },
+            { "aura": "aura-2-maia-it", "azure": "it-IT-FiammaNeural" }
+          ],
+          "male": [
+            { "aura": "aura-2-elio-it", "azure": "it-IT-DiegoNeural" },
+            { "aura": "aura-2-flavio-it", "azure": "it-IT-GiuseppeMultilingualNeural" },
+            { "aura": "aura-2-cesare-it", "azure": "it-IT-BenignoNeural" }
+          ]
+        }
+      }
+    ],
+    "pt": [
+      {
+        "id": "pt-BR", "label": "Brésil", "prompt": "Brazilian Portuguese",
+        "voices": {
+          "female": [
+            { "azure": "pt-BR-FranciscaNeural" },
+            { "azure": "pt-BR-ThalitaMultilingualNeural" },
+            { "azure": "pt-BR-LeilaNeural" }
+          ],
+          "male": [
+            { "azure": "pt-BR-AntonioNeural" },
+            { "azure": "pt-BR-MacerioMultilingualNeural" },
+            { "azure": "pt-BR-DonatoNeural" }
+          ]
+        }
+      },
+      {
+        "id": "pt-PT", "label": "Portugal", "prompt": "European Portuguese from Portugal",
+        "voices": {
+          "female": [
+            { "azure": "pt-PT-RaquelNeural" },
+            { "azure": "pt-PT-FernandaNeural" }
+          ],
+          "male": [
+            { "azure": "pt-PT-DuarteNeural" }
+          ]
+        }
+      }
+    ],
+    "fr": [
+      {
+        "id": "fr-FR", "label": "France", "prompt": "French from France",
+        "voices": {
+          "female": [
+            { "aura": "aura-2-agathe-fr", "azure": "fr-FR-DeniseNeural" },
+            { "azure": "fr-FR-VivienneMultilingualNeural" },
+            { "azure": "fr-FR-EloiseNeural" }
+          ],
+          "male": [
+            { "aura": "aura-2-hector-fr", "azure": "fr-FR-HenriNeural" },
+            { "azure": "fr-FR-RemyMultilingualNeural" },
+            { "azure": "fr-FR-AlainNeural" }
+          ]
+        }
+      },
+      {
+        "id": "fr-CA", "label": "Québec", "prompt": "Canadian French from Quebec",
+        "voices": {
+          "female": [
+            { "azure": "fr-CA-SylvieNeural" }
+          ],
+          "male": [
+            { "azure": "fr-CA-JeanNeural" },
+            { "azure": "fr-CA-AntoineNeural" },
+            { "azure": "fr-CA-ThierryNeural" }
+          ]
+        }
+      }
+    ],
+    "mfe": [
+      {
+        "id": "mfe-MU", "label": "Voix française (provisoire)", "prompt": "Mauritian Creole",
+        "voices": {
+          "female": [
+            { "aura": "aura-2-agathe-fr", "azure": "fr-FR-DeniseNeural" },
+            { "azure": "fr-FR-VivienneMultilingualNeural" },
+            { "azure": "fr-FR-EloiseNeural" }
+          ],
+          "male": [
+            { "aura": "aura-2-hector-fr", "azure": "fr-FR-HenriNeural" },
+            { "azure": "fr-FR-RemyMultilingualNeural" },
+            { "azure": "fr-FR-AlainNeural" }
+          ]
+        }
+      }
+    ]
+  }
+}

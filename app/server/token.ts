@@ -8,6 +8,7 @@
 // que l'élève est connecté et que son abonnement est actif.
 
 import { AccessToken, RoomAgentDispatch, RoomConfiguration } from 'livekit-server-sdk';
+import catalog from '../../shared/teachers.json' with { type: 'json' };
 
 export const AGENT_NAME = 'prof';
 
@@ -16,7 +17,7 @@ const ALLOWED = {
   level: ['beginner', 'intermediate', 'advanced'],
   native: ['fr', 'en', 'es', 'pt', 'de'],
   llm: ['claude-haiku', 'mistral-small', 'mistral-medium'],
-  tts: ['azure', 'elevenlabs'],
+  tts: ['azure', 'elevenlabs', 'deepgram'],
   avatar: ['local', 'simli'],
 } as const;
 
@@ -27,8 +28,12 @@ export type SessionChoice = {
   llm: string;
   tts: string;
   avatar: string;
-  teacher_name: string;
+  teacher: string;
+  accent: string;
 };
+
+const TEACHER_IDS = catalog.teachers.map((t) => t.id);
+const ACCENT_IDS = catalog.accents as Record<string, { id: string }[]>;
 
 /** Ne garde que des valeurs connues : le client ne peut rien injecter d'autre. */
 export function sanitizeChoice(input: unknown): SessionChoice {
@@ -38,15 +43,17 @@ export function sanitizeChoice(input: unknown): SessionChoice {
     const allowed = ALLOWED[key] as readonly string[];
     return typeof value === 'string' && allowed.includes(value) ? value : allowed[0];
   };
-  const name = typeof raw.teacher_name === 'string' ? raw.teacher_name.trim().slice(0, 30) : '';
+  const lang = pick('lang');
+  const accents = (ACCENT_IDS[lang] ?? []).map((a) => a.id);
   return {
-    lang: pick('lang'),
+    lang,
     level: pick('level'),
     native: pick('native'),
     llm: pick('llm'),
     tts: pick('tts'),
     avatar: pick('avatar'),
-    teacher_name: name || 'Emma',
+    teacher: typeof raw.teacher === 'string' && TEACHER_IDS.includes(raw.teacher) ? raw.teacher : TEACHER_IDS[0],
+    accent: typeof raw.accent === 'string' && accents.includes(raw.accent) ? raw.accent : (accents[0] ?? ''),
   };
 }
 

@@ -60,3 +60,12 @@ button { font: inherit; cursor: pointer; }
 .start-audio { position: fixed; inset: auto 16px 16px; padding: 14px; border-radius: 14px; border: 0; background: var(--coral); color: #fff; }
 
 .card.warn { background: #fff4e0; border: 1px solid #e8b45a; color: #6b4a12; font-size: 0.9rem; }
+
+.teachers { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.teacher-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border-radius: 16px; border: 2px solid transparent; background: #fff; cursor: pointer; font: inherit; color: #1e3a5f; }
+.teacher-card small { font-size: 0.7rem; opacity: 0.7; }
+.teacher-card.selected { border-color: #e8735a; box-shadow: 0 2px 8px rgba(232, 115, 90, 0.25); }
+.teacher-initial { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; font-weight: 700; color: #fff; }
+.teacher-card.female .teacher-initial { background: linear-gradient(135deg, #e8735a, #c4506e); }
+.teacher-card.male .teacher-initial { background: linear-gradient(135deg, #3a6ea5, #1e3a5f); }
+.teacher-name { font-weight: 600; }
