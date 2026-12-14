@@ -24,8 +24,20 @@ Vérification (depuis le PC) : `nslookup myteacher.coquille.pro` doit renvoyer l
 
 ## 2. Docker sur le VPS
 
+Ubuntu / Debian :
+
 ```bash
 curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER   # puis se déconnecter / reconnecter
+```
+
+Rocky Linux / AlmaLinux (utilisateur `rocky` chez OVH) :
+
+```bash
+sudo dnf -y install dnf-plugins-core git nano iptables-nft   # iptables : requis par Docker sur Rocky 10
+sudo dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
+sudo dnf -y install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+sudo systemctl enable --now docker
 sudo usermod -aG docker $USER   # puis se déconnecter / reconnecter
 ```
 
@@ -69,6 +81,14 @@ cd Myteacher && git pull && cd deploy && docker compose up -d --build
 Les cours en cours ont 2 minutes pour se terminer avant le redémarrage du prof.
 
 ## Pare-feu (conseillé)
+
+Rocky Linux (firewalld) :
+
+```bash
+sudo firewall-cmd --permanent --add-service=http --add-service=https --add-port=443/udp && sudo firewall-cmd --reload
+```
+
+Ubuntu (ufw) :
 
 ```bash
 sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw allow 443/udp && sudo ufw enable
