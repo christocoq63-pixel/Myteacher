@@ -1,0 +1,86 @@
+// API de l'appli, partagée entre le serveur de dev (vite.config.ts) et la
+// production (server/prod.ts) :
+//   POST /api/token : vérifie l'élève (Supabase) puis crée le jeton LiveKit ;
+//   GET  /api/usage : minutes restantes de l'élève connecté.
+// Les clés restent côté serveur ; le navigateur ne reçoit que le jeton.
+
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { accessEnvFrom, checkAccess } from './access.ts';
+import { createSessionToken, sanitizeChoice } from './token.ts';
+
+type Send = (status: number, body: unknown) => void;
+
+function sender(res: ServerResponse): Send {
+  return (status, body) => {
+    res.statusCode = status;
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(JSON.stringify(body));
+  };
+}
+
+/** Renvoie un gestionnaire ; il retourne false si l'URL n'est pas une route d'API. */
+export function createApiHandler(env: Record<string, string | undefined>) {
+  const access = accessEnvFrom(env as Record<string, string>);
+  const missingSupabase = {
+    error: 'Supabase non configuré : VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY manquants.',
+  };
+  const { LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = env;
+
+  async function usage(req: IncomingMessage, send: Send) {
+    if (req.method !== 'GET') return send(405, { error: 'Method not allowed' });
+    if (!access) return send(500, missingSupabase);
+    try {
+      const result = await checkAccess(access, req.headers.authorization);
+      if (result.ok) return send(200, { usage: result.usage });
+      if (result.status === 401) return send(401, { error: result.error });
+      return send(200, { usage: result.usage ?? null, blocked: result.error });
+    } catch (e) {
+      return send(502, { error: `Supabase injoignable : ${e instanceof Error ? e.message : e}` });
+    }
+  }
+
+  async function token(req: IncomingMessage, send: Send) {
+    if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
+    if (!access) return send(500, missingSupabase);
+    if (!LIVEKIT_URL || !LIVEKIT_API_KEY || !LIVEKIT_API_SECRET) {
+      return send(500, { error: 'LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET manquants.' });
+    }
+    let body = '';
+    for await (const chunk of req) {
+      body += chunk;
+      if (body.length > 10_000) return send(413, { error: 'Requête trop grande' });
+    }
+    let parsed: unknown = {};
+    try {
+      parsed = JSON.parse(body || '{}');
+    } catch {
+      return send(400, { error: 'JSON invalide' });
+    }
+    let result;
+    try {
+      result = await checkAccess(access, req.headers.authorization);
+    } catch (e) {
+      return send(502, { error: `Supabase injoignable : ${e instanceof Error ? e.message : e}` });
+    }
+    if (!result.ok) return send(result.status, { error: result.error, usage: result.usage });
+    const choice = sanitizeChoice(parsed);
+    const identity = `eleve-${result.userId.slice(0, 8)}-${crypto.randomUUID().slice(0, 4)}`;
+    const jwt = await createSessionToken(
+      choice,
+      { apiKey: LIVEKIT_API_KEY, apiSecret: LIVEKIT_API_SECRET },
+      identity,
+      { userId: result.userId, maxSeconds: result.maxSeconds },
+    );
+    send(200, { serverUrl: LIVEKIT_URL, token: jwt, choice, maxSeconds: result.maxSeconds });
+  }
+
+  return async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+    const path = (req.url ?? '').split('?')[0];
+    if (path === '/api/token') await token(req, sender(res));
+    else if (path === '/api/usage') await usage(req, sender(res));
+    else if (path === '/api/health') sender(res)(200, { ok: true });
+    else return false;
+    return true;
+  };
+}

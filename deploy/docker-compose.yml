@@ -1,0 +1,50 @@
+# Mise en ligne de MyTeacher sur un VPS : appli web + prof + HTTPS automatique.
+#
+#   cd deploy
+#   cp .env.example .env   # puis remplir
+#   docker compose up -d --build
+#
+# Caddy obtient et renouvelle seul le certificat HTTPS pour $DOMAIN
+# (les ports 80 et 443 du VPS doivent être libres et ouverts).
+
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: app/Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+    env_file: .env
+    restart: unless-stopped
+    expose:
+      - "3000"
+
+  agent:
+    build:
+      context: ..
+      dockerfile: agent/Dockerfile
+    env_file: .env
+    restart: unless-stopped
+    # Le prof se connecte lui-même à LiveKit : aucun port à ouvrir.
+    stop_grace_period: 2m # laisse finir les cours en cours lors d'une mise à jour
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+volumes:
+  caddy_data:
+  caddy_config:
