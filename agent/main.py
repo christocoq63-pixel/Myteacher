@@ -24,6 +24,9 @@ from livekit.agents import (
 )
 from livekit.plugins import anthropic, azure, deepgram, elevenlabs, mistralai, silero, simli
 
+from datetime import datetime, timezone
+
+from accounts import record_lesson
 from config import LANGUAGES, LLMS, MAX_ENDPOINTING_DELAY, SessionConfig, env
 from costs import CostTracker
 from prompts import build_greeting_instructions, build_instructions
@@ -53,6 +56,9 @@ def make_llm(cfg: SessionConfig):
 def make_tts(cfg: SessionConfig):
     lang = LANGUAGES[cfg.lang]
     voice = cfg.voice()
+    if cfg.tts == "elevenlabs" and not env("ELEVENLABS_API_KEY"):
+        log.warning("ElevenLabs demandé mais ELEVENLABS_API_KEY absente : voix Deepgram Aura-2 utilisée")
+        cfg.tts = "deepgram"
     if cfg.tts == "elevenlabs":
         return elevenlabs.TTS(
             voice_id=env("ELEVENLABS_VOICE_ID") or "hpp4J3VqNfWAUOO0d1Us",
@@ -118,8 +124,20 @@ async def entrypoint(ctx: JobContext) -> None:
         if latency is not None:
             asyncio.create_task(publish(tracker.to_json(latency)))
 
+    started_at = datetime.now(timezone.utc)
+
     async def _on_shutdown() -> None:
         tracker.log_summary()
+        if cfg.user_id:
+            snap = tracker.snapshot()
+            await record_lesson(
+                user_id=cfg.user_id,
+                room=ctx.room.name,
+                started_at=started_at,
+                seconds=round(tracker.minutes() * 60),
+                cost_usd=snap["total_usd"],
+                config=snap["config"],
+            )
 
     ctx.add_shutdown_callback(_on_shutdown)
 
@@ -134,6 +152,34 @@ async def entrypoint(ctx: JobContext) -> None:
             log.warning("Avatar Simli demandé mais SIMLI_API_KEY absente : voix seule.")
 
     await session.start(agent=Prof(cfg), room=ctx.room)
+
+    if cfg.max_seconds:
+        asyncio.create_task(_enforce_time_limit(ctx, session, cfg))
+
+
+async def _enforce_time_limit(ctx: JobContext, session: AgentSession, cfg: SessionConfig) -> None:
+    """Prévient l'élève 1 minute avant la fin de ses minutes, puis clôt le cours."""
+    warn_at = cfg.max_seconds - 60
+    if warn_at > 0:
+        await asyncio.sleep(warn_at)
+        session.generate_reply(
+            instructions="In the target language, briefly tell the learner that there is about one minute left "
+            "in today's lesson, then continue naturally."
+        )
+        await asyncio.sleep(60)
+    else:
+        await asyncio.sleep(cfg.max_seconds)
+    log.info("Fin du temps de cours (%s s)", cfg.max_seconds)
+    try:
+        handle = session.generate_reply(
+            instructions="The lesson time is over. In one or two short sentences in the target language, "
+            "warmly say goodbye, congratulate the learner and invite them to come back next time.",
+            allow_interruptions=False,
+        )
+        await asyncio.wait_for(handle.wait_for_playout(), timeout=20)
+    except Exception:
+        log.debug("au revoir non joué", exc_info=True)
+    ctx.shutdown(reason="temps de cours écoulé")
 
 
 if __name__ == "__main__":

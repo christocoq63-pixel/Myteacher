@@ -69,3 +69,15 @@ button { font: inherit; cursor: pointer; }
 .teacher-card.female .teacher-initial { background: linear-gradient(135deg, #e8735a, #c4506e); }
 .teacher-card.male .teacher-initial { background: linear-gradient(135deg, #3a6ea5, #1e3a5f); }
 .teacher-name { font-weight: 600; }
+
+.account { display: flex; justify-content: flex-end; align-items: center; gap: 10px; font-size: 0.85rem; color: #1e3a5f; }
+.usage { background: #fff; border-radius: 14px; padding: 10px 14px; font-size: 0.9rem; color: #1e3a5f; display: grid; gap: 6px; }
+.usage-bar { height: 6px; border-radius: 3px; background: #e7dfd0; overflow: hidden; }
+.usage-bar > div { height: 100%; background: #e8735a; }
+.login-form { display: grid; gap: 12px; }
+.login-form input { width: 100%; box-sizing: border-box; }
+.login-form small { opacity: 0.75; }
+.form-error { color: #b3261e; margin: 0; }
+.start:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.metrics.net-bad { border: 1px solid #e8b45a; background: #fff4e0; }

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -71,6 +72,9 @@ PRICES = {
 }
 
 
+_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+
 @dataclass
 class SessionConfig:
     lang: str = "en"
@@ -81,6 +85,9 @@ class SessionConfig:
     avatar: str = "local"
     teacher: str = DEFAULT_TEACHER
     accent: str = ""  # vide → premier accent de la langue
+    # Posés par le serveur de jetons (jamais par le client) :
+    user_id: str | None = None  # élève Supabase
+    max_seconds: int = 0  # durée max du cours (minutes restantes) ; 0 = pas de limite
 
     @property
     def teacher_info(self) -> dict:
@@ -124,6 +131,12 @@ class SessionConfig:
             cfg.avatar = data["avatar"]
         if data.get("teacher") in TEACHERS:
             cfg.teacher = data["teacher"]
+        uid = data.get("user_id")
+        if isinstance(uid, str) and _UUID.fullmatch(uid):
+            cfg.user_id = uid
+        secs = data.get("max_seconds")
+        if isinstance(secs, int) and 0 < secs <= 4 * 3600:
+            cfg.max_seconds = secs
         accents = ACCENTS[cfg.lang]
         cfg.accent = data["accent"] if data.get("accent") in accents else next(iter(accents))
         return cfg

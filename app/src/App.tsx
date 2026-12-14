@@ -1,37 +1,91 @@
-import { Fragment, useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { fetchUsage, loadSettings, saveSettings, signOut, useSession, type Usage } from './auth';
 import { TEACHERS, accentsFor, validAccent } from './catalog';
 import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
+import { LoginScreen } from './LoginScreen';
 import { SessionScreen } from './SessionScreen';
 
 const STORAGE_KEY = 'prototype:choice';
 
-function loadChoice(): Choice {
+function normalize(raw: Partial<Choice> | null | undefined): Choice {
+  const c: Choice = { ...DEFAULT_CHOICE };
+  for (const key of Object.keys(DEFAULT_CHOICE) as (keyof Choice)[]) {
+    if (typeof raw?.[key] === 'string') c[key] = raw[key] as string;
+  }
+  if (!TEACHERS.some((t) => t.id === c.teacher)) c.teacher = DEFAULT_CHOICE.teacher;
+  return { ...c, accent: validAccent(c.lang, c.accent) };
+}
+
+function loadLocalChoice(): Choice {
   try {
-    const c: Choice = { ...DEFAULT_CHOICE, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
-    if (!TEACHERS.some((t) => t.id === c.teacher)) c.teacher = DEFAULT_CHOICE.teacher;
-    return { ...c, accent: validAccent(c.lang, c.accent) };
+    return normalize(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'));
   } catch {
     return DEFAULT_CHOICE;
   }
 }
 
 export default function App() {
-  const [choice, setChoice] = useState<Choice>(loadChoice);
+  const { session, loading } = useSession();
+  if (loading) return <main className="setup"><p className="lead">Chargement…</p></main>;
+  if (!session) return <LoginScreen />;
+  return <Home session={session} />;
+}
+
+function Home({ session }: { session: Session }) {
+  const userId = session.user.id;
+  const [choice, setChoice] = useState<Choice>(loadLocalChoice);
   const [inSession, setInSession] = useState(false);
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const [blocked, setBlocked] = useState<string | null>(null);
+  const saveTimer = useRef<number | undefined>(undefined);
+
+  // Réglages mémorisés dans le compte (suivent l'élève d'un appareil à l'autre).
+  useEffect(() => {
+    loadSettings(userId).then((saved) => {
+      if (saved && Object.keys(saved).length) setChoice(normalize(saved));
+    });
+  }, [userId]);
+
+  const refreshUsage = useCallback(() => {
+    fetchUsage()
+      .then((r) => {
+        setUsage(r.usage);
+        setBlocked(r.blocked ?? null);
+      })
+      .catch((e) => setBlocked(e instanceof Error ? e.message : String(e)));
+  }, []);
+  useEffect(refreshUsage, [refreshUsage]);
 
   const update = (key: keyof Choice, value: string) => {
-    const next = { ...choice, [key]: value };
-    next.accent = validAccent(next.lang, next.accent); // nouvelle langue → accent valide
+    const next = normalize({ ...choice, [key]: value }); // nouvelle langue → accent valide
     setChoice(next);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => void saveSettings(userId, next), 800);
   };
 
-  if (inSession) return <SessionScreen choice={choice} onEnd={() => setInSession(false)} />;
+  if (inSession) {
+    return (
+      <SessionScreen
+        choice={choice}
+        onEnd={() => {
+          setInSession(false);
+          window.setTimeout(refreshUsage, 1500); // le prof enregistre la séance en partant
+        }}
+      />
+    );
+  }
 
   return (
     <main className="setup">
+      <header className="account">
+        <span>{session.user.email}</span>
+        <button className="ghost" onClick={() => void signOut()}>Se déconnecter</button>
+      </header>
       <h1>MyTeacher <small>prototype</small></h1>
-      <p className="lead">Choisis la combinaison à tester, puis parle avec ton prof.</p>
+      <UsageBanner usage={usage} blocked={blocked} />
+      <p className="lead">Choisis ton prof et ta langue, puis parle avec lui.</p>
 
       <fieldset className="field">
         <legend>Ton prof</legend>
@@ -92,7 +146,27 @@ export default function App() {
         </Fragment>
       ))}
 
-      <button className="start" onClick={() => setInSession(true)}>Commencer le cours</button>
+      <button className="start" disabled={Boolean(blocked)} onClick={() => setInSession(true)}>
+        Commencer le cours
+      </button>
     </main>
+  );
+}
+
+function UsageBanner({ usage, blocked }: { usage: Usage | null; blocked: string | null }) {
+  if (blocked) return <div className="card warn">{blocked}</div>;
+  if (!usage) return null;
+  const end = new Date(usage.period_end).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const label = usage.plan === 'trial' ? 'Essai gratuit' : 'Abonnement';
+  const pct = usage.minutes_quota ? Math.min(100, (usage.minutes_used / usage.minutes_quota) * 100) : 100;
+  return (
+    <div className="usage">
+      <div>
+        <b>{label}</b> · {Math.floor(usage.minutes_left)} min restantes sur {usage.minutes_quota} · jusqu’au {end}
+      </div>
+      <div className="usage-bar" role="meter" aria-label="Minutes utilisées" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+        <div style={{ width: `${pct}%` }} />
+      </div>
+    </div>
   );
 }

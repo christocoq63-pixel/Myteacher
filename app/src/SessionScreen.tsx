@@ -10,9 +10,10 @@ import {
   useTranscriptions,
   useVoiceAssistant,
 } from '@livekit/components-react';
-import { LocalAudioTrack, Room, RoomEvent } from 'livekit-client';
+import { LocalAudioTrack, RemoteAudioTrack, Room, RoomEvent } from 'livekit-client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Choice } from './choices';
+import { authHeaders } from './auth';
 import { teacherById } from './catalog';
 import { TeacherAvatar3D } from './TeacherAvatar3D';
 import { TeacherFace } from './TeacherFace';
@@ -43,7 +44,7 @@ export function SessionScreen({ choice, onEnd }: Props) {
       try {
         const res = await fetch('/api/token', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
           body: JSON.stringify(choice),
         });
         const data = await res.json();
@@ -138,6 +139,7 @@ function Classroom({ choice, connected, onEnd }: { choice: Choice; connected: bo
       </footer>
 
       <MetricsPanel />
+      <NetworkPanel track={audioTrack?.publication?.track} />
     </>
   );
 }
@@ -196,6 +198,51 @@ function Transcript() {
       })}
       <div ref={endRef} />
     </div>
+  );
+}
+
+type NetStats = { lossPct: number; jitterMs: number; concealedPct: number };
+
+// Qualité réseau de la voix du prof, mesurée par le navigateur (toutes les 2 s) :
+// paquets perdus, gigue, et part du son « reconstitué » faute de données
+// (c'est ce qui s'entend comme du son haché).
+function NetworkPanel({ track }: { track: unknown }) {
+  const [stats, setStats] = useState<NetStats | null>(null);
+  useEffect(() => {
+    if (!(track instanceof RemoteAudioTrack)) return;
+    let prev: { lost: number; recv: number; concealed: number; total: number } | null = null;
+    const timer = window.setInterval(async () => {
+      const r = await track.getReceiverStats();
+      if (!r) return;
+      const cur = {
+        lost: r.packetsLost ?? 0,
+        recv: r.packetsReceived ?? 0,
+        // Les silences comblés (pauses du prof) ne s'entendent pas : on les exclut.
+        concealed: (r.concealedSamples ?? 0) - (r.silentConcealedSamples ?? 0),
+        total: (r.totalSamplesDuration ?? 0) * 48000,
+      };
+      if (prev) {
+        const dLost = cur.lost - prev.lost;
+        const dRecv = cur.recv - prev.recv;
+        const dTotal = cur.total - prev.total;
+        setStats({
+          lossPct: dLost + dRecv > 0 ? (100 * dLost) / (dLost + dRecv) : 0,
+          jitterMs: (r.jitter ?? 0) * 1000,
+          concealedPct: dTotal > 0 ? Math.min(100, (100 * (cur.concealed - prev.concealed)) / dTotal) : 0,
+        });
+      }
+      prev = cur;
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [track]);
+
+  if (!stats) return null;
+  const bad = stats.concealedPct > 3 || stats.lossPct > 2 || stats.jitterMs > 40;
+  return (
+    <aside className={bad ? 'metrics net-bad' : 'metrics'}>
+      <b>Réseau (voix du prof)</b> perte {stats.lossPct.toFixed(1)} % · gigue {stats.jitterMs.toFixed(0)} ms · son
+      reconstitué {stats.concealedPct.toFixed(1)} %{bad ? ' ⚠️ connexion instable' : ''}
+    </aside>
   );
 }
 

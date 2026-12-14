@@ -57,16 +57,24 @@ export function sanitizeChoice(input: unknown): SessionChoice {
   };
 }
 
+/** Infos de séance ajoutées par le serveur (jamais par le client). */
+export type LessonGrant = { userId: string; maxSeconds: number };
+
 export async function createSessionToken(
   choice: SessionChoice,
   creds: { apiKey: string; apiSecret: string },
   identity: string,
+  grant: LessonGrant,
 ): Promise<string> {
   const roomName = `cours-${crypto.randomUUID()}`;
   const at = new AccessToken(creds.apiKey, creds.apiSecret, { identity, ttl: '1h' });
   at.addGrant({ room: roomName, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true });
   at.roomConfig = new RoomConfiguration({
-    agents: [new RoomAgentDispatch({ agentName: AGENT_NAME, metadata: JSON.stringify(choice) })],
+    agents: [new RoomAgentDispatch({
+        agentName: AGENT_NAME,
+        // user_id / max_seconds : posés ici côté serveur, l'agent leur fait confiance.
+        metadata: JSON.stringify({ ...choice, user_id: grant.userId, max_seconds: grant.maxSeconds }),
+      })],
   });
   return at.toJwt();
 }
