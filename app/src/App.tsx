@@ -5,6 +5,7 @@ import { TEACHERS, accentsFor, validAccent } from './catalog';
 import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
 import { LoginScreen } from './LoginScreen';
 import { SessionScreen } from './SessionScreen';
+import { TeacherPortrait } from './TeacherPortrait';
 
 const STORAGE_KEY = 'prototype:choice';
 
@@ -98,7 +99,7 @@ function Home({ session }: { session: Session }) {
               onClick={() => update('teacher', t.id)}
               aria-pressed={choice.teacher === t.id}
             >
-              <span className="teacher-initial" aria-hidden="true">{t.name[0]}</span>
+              <TeacherPortrait id={t.id} size={60} />
               <span className="teacher-name">{t.name}</span>
               <small>{t.gender === 'female' ? 'voix féminine' : 'voix masculine'}</small>
             </button>

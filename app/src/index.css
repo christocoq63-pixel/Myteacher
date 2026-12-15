@@ -65,9 +65,8 @@ button { font: inherit; cursor: pointer; }
 .teacher-card { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border-radius: 16px; border: 2px solid transparent; background: #fff; cursor: pointer; font: inherit; color: #1e3a5f; }
 .teacher-card small { font-size: 0.7rem; opacity: 0.7; }
 .teacher-card.selected { border-color: #e8735a; box-shadow: 0 2px 8px rgba(232, 115, 90, 0.25); }
-.teacher-initial { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; font-weight: 700; color: #fff; }
-.teacher-card.female .teacher-initial { background: linear-gradient(135deg, #e8735a, #c4506e); }
-.teacher-card.male .teacher-initial { background: linear-gradient(135deg, #3a6ea5, #1e3a5f); }
+.teacher-portrait { display: block; border-radius: 50%; transition: transform 0.15s; }
+.teacher-card:hover .teacher-portrait, .teacher-card.selected .teacher-portrait { transform: scale(1.06); }
 .teacher-name { font-weight: 600; }
 
 .account { display: flex; justify-content: flex-end; align-items: center; gap: 10px; font-size: 0.85rem; color: #1e3a5f; }
