@@ -1,0 +1,181 @@
+// Exercices ciblés sur les fautes relevées pendant les cours (reprise de MonProf).
+import { useEffect, useState } from 'react';
+import { authHeaders, supabase } from './auth';
+import { CATEGORY_LABELS } from './categories';
+
+type Exercise = {
+  type: 'fill_blank' | 'transform' | 'translate';
+  category: string;
+  instruction: string;
+  prompt: string;
+  answer: string;
+  explanation: string;
+};
+type Verdict = { correct: boolean; feedback: string };
+
+const TYPE_LABELS: Record<Exercise['type'], string> = {
+  fill_blank: 'Texte à trous',
+  transform: 'Transformation',
+  translate: 'Traduction',
+};
+
+async function post<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data as T;
+}
+
+type Props = { lang: string; langLabel: string; native: string; onBack: () => void };
+
+export function ExercisesScreen({ lang, langLabel, native, onBack }: Props) {
+  const [exercises, setExercises] = useState<Exercise[] | null>(null);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [index, setIndex] = useState(0);
+  const [answer, setAnswer] = useState('');
+  const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [score, setScore] = useState(0);
+  const [round, setRound] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    post<{ exercises: Exercise[]; categories: string[] }>('/api/exercises', { lang, native })
+      .then((data) => {
+        if (cancelled) return;
+        setExercises(data.exercises);
+        setCategories(data.categories);
+      })
+      .catch((e: Error) => !cancelled && setError(e.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [lang, native, round]);
+
+  const done = exercises !== null && exercises.length > 0 && index >= exercises.length;
+
+  // Score enregistré à la fin de la série (table exercise_sessions).
+  useEffect(() => {
+    if (!done || !exercises || !supabase) return;
+    void supabase.from('exercise_sessions').insert({ lang, score, total: exercises.length, categories });
+  }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const restart = () => {
+    setExercises(null);
+    setError(null);
+    setIndex(0);
+    setScore(0);
+    setAnswer('');
+    setVerdict(null);
+    setRound((r) => r + 1);
+  };
+
+  const check = async () => {
+    if (!exercises || !answer.trim()) return;
+    setChecking(true);
+    try {
+      const v = await post<Verdict>('/api/exercises/check', { lang, native, exercise: exercises[index], answer });
+      setVerdict(v);
+      if (v.correct) setScore((s) => s + 1);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const next = () => {
+    setIndex((i) => i + 1);
+    setAnswer('');
+    setVerdict(null);
+  };
+
+  return (
+    <main className="setup exercises">
+      <header className="account">
+        <button className="ghost" onClick={onBack}>← Retour</button>
+      </header>
+      <h1>Exercices <small>{langLabel}</small></h1>
+
+      {error && <p className="card warn">{error}</p>}
+
+      {!error && exercises === null && (
+        <p className="card">Je prépare des exercices sur tes fautes récentes…</p>
+      )}
+
+      {exercises?.length === 0 && (
+        <p className="card">
+          Pas encore de fautes enregistrées en {langLabel.toLowerCase()}. Fais un cours : le prof note tes erreurs
+          pendant que tu parles, et tes exercices apparaîtront ici.
+        </p>
+      )}
+
+      {exercises && exercises.length > 0 && !done && (
+        <section className="exercise card">
+          <p className="ex-meta">
+            {index + 1} / {exercises.length} · {TYPE_LABELS[exercises[index].type]} ·{' '}
+            {CATEGORY_LABELS[exercises[index].category] ?? exercises[index].category}
+          </p>
+          <p className="ex-instruction">{exercises[index].instruction}</p>
+          <p className="ex-prompt">{exercises[index].prompt}</p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (verdict) next();
+              else void check();
+            }}
+          >
+            <input
+              key={index}
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+              placeholder="Ta réponse"
+              disabled={Boolean(verdict) || checking}
+              autoFocus
+              lang={lang}
+              autoCapitalize="off"
+              autoComplete="off"
+              spellCheck={false}
+            />
+            {!verdict ? (
+              <button key="check" className="start" disabled={checking || !answer.trim()}>
+                {checking ? 'Vérification…' : 'Vérifier'}
+              </button>
+            ) : (
+              // key : nouveau bouton → il prend le focus, et Entrée passe à la suite
+              <button key="next" className="start" autoFocus>
+                {index + 1 < exercises.length ? 'Suivant' : 'Voir mon score'}
+              </button>
+            )}
+          </form>
+          {verdict && (
+            <div className={verdict.correct ? 'verdict ok' : 'verdict ko'}>
+              <b>{verdict.correct ? 'Bravo !' : `Réponse attendue : ${exercises[index].answer}`}</b>
+              {verdict.feedback && <p>{verdict.feedback}</p>}
+              <p className="ex-rule">{exercises[index].explanation}</p>
+            </div>
+          )}
+        </section>
+      )}
+
+      {done && exercises && (
+        <section className="card exercise">
+          <h2>
+            {score} / {exercises.length}
+          </h2>
+          <p>
+            {score === exercises.length
+              ? 'Parfait ! Ces règles sont acquises.'
+              : 'Continue : refais une série, ou parle avec ton prof pour pratiquer.'}
+          </p>
+          <button className="start" onClick={restart}>Nouvelle série</button>
+        </section>
+      )}
+    </main>
+  );
+}

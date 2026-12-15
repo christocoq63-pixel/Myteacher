@@ -10,6 +10,7 @@ import {
   useTranscriptions,
   useVoiceAssistant,
 } from '@livekit/components-react';
+import { CATEGORY_LABELS } from './categories';
 import { LocalAudioTrack, RemoteAudioTrack, Room, RoomEvent } from 'livekit-client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Choice } from './choices';
@@ -126,6 +127,7 @@ function Classroom({ choice, connected, onEnd }: { choice: Choice; connected: bo
       </div>
 
       <Transcript />
+      <CorrectionsPanel />
 
       <footer className="controls">
         <MicLevel />
@@ -141,6 +143,40 @@ function Classroom({ choice, connected, onEnd }: { choice: Choice; connected: bo
       <MetricsPanel />
       <NetworkPanel track={audioTrack?.publication?.track} />
     </>
+  );
+}
+
+type Correction = { original: string; correction: string; explanation: string; category: string };
+
+// Corrections écrites envoyées par le prof (vérifiées en parallèle de la conversation).
+function CorrectionsPanel() {
+  const { textStreams } = useTextStream('prof.corrections');
+  const items: Correction[] = [];
+  for (const s of textStreams) {
+    try {
+      const data = JSON.parse(s.text) as { errors?: Correction[] };
+      items.push(...(data.errors ?? []));
+    } catch {
+      // message incomplet : ignoré
+    }
+  }
+  if (items.length === 0) return null;
+  return (
+    <section className="corrections" aria-live="polite">
+      <h3>À retenir ({items.length})</h3>
+      <ol>
+        {items
+          .slice()
+          .reverse()
+          .map((c, i) => (
+            <li key={items.length - i}>
+              <span className="wrong">{c.original}</span> → <span className="right">{c.correction}</span>
+              <small className="cat">{CATEGORY_LABELS[c.category] ?? c.category}</small>
+              {c.explanation && <p>{c.explanation}</p>}
+            </li>
+          ))}
+      </ol>
+    </section>
   );
 }
 

@@ -4,6 +4,7 @@ import { fetchUsage, loadSettings, saveSettings, signOut, useSession, type Usage
 import { TEACHERS, accentsFor, validAccent } from './catalog';
 import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
 import { LoginScreen } from './LoginScreen';
+import { ExercisesScreen } from './ExercisesScreen';
 import { SessionScreen } from './SessionScreen';
 import { TeacherPortrait } from './TeacherPortrait';
 
@@ -37,6 +38,7 @@ function Home({ session }: { session: Session }) {
   const userId = session.user.id;
   const [choice, setChoice] = useState<Choice>(loadLocalChoice);
   const [inSession, setInSession] = useState(false);
+  const [inExercises, setInExercises] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
@@ -74,6 +76,18 @@ function Home({ session }: { session: Session }) {
           setInSession(false);
           window.setTimeout(refreshUsage, 1500); // le prof enregistre la séance en partant
         }}
+      />
+    );
+  }
+
+  const langLabel = OPTIONS.lang.options.find((o) => o.value === choice.lang)?.label ?? choice.lang;
+  if (inExercises) {
+    return (
+      <ExercisesScreen
+        lang={choice.lang}
+        langLabel={langLabel}
+        native={choice.native}
+        onBack={() => setInExercises(false)}
       />
     );
   }
@@ -150,6 +164,11 @@ function Home({ session }: { session: Session }) {
       <button className="start" disabled={Boolean(blocked)} onClick={() => setInSession(true)}>
         Commencer le cours
       </button>
+      {choice.lang !== 'mfe' && (
+        <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInExercises(true)}>
+          📝 Exercices sur mes fautes en {langLabel.toLowerCase()}
+        </button>
+      )}
     </main>
   );
 }

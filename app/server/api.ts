@@ -6,6 +6,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { accessEnvFrom, checkAccess } from './access.ts';
+import { checkAnswer, generateExercises } from './exercises.ts';
 import { createSessionToken, sanitizeChoice } from './token.ts';
 
 type Send = (status: number, body: unknown) => void;
@@ -25,7 +26,39 @@ export function createApiHandler(env: Record<string, string | undefined>) {
   const missingSupabase = {
     error: 'Supabase non configuré : VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY manquants.',
   };
-  const { LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET } = env;
+  const { LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET, ANTHROPIC_API_KEY } = env;
+
+  async function readJson(req: IncomingMessage): Promise<Record<string, unknown> | null> {
+    let body = '';
+    for await (const chunk of req) {
+      body += chunk;
+      if (body.length > 20_000) return null;
+    }
+    try {
+      const parsed = JSON.parse(body || '{}');
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function exercises(req: IncomingMessage, send: Send, action: 'generate' | 'check') {
+    if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
+    if (!access) return send(500, missingSupabase);
+    if (!ANTHROPIC_API_KEY) return send(500, { error: 'ANTHROPIC_API_KEY manquante.' });
+    const body = await readJson(req);
+    if (!body) return send(400, { error: 'JSON invalide' });
+    try {
+      const r =
+        action === 'generate'
+          ? await generateExercises(access, ANTHROPIC_API_KEY, req.headers.authorization, body)
+          : await checkAnswer(access, ANTHROPIC_API_KEY, req.headers.authorization, body);
+      return send(r.status, r.body);
+    } catch (e) {
+      console.error('exercices', e);
+      return send(502, { error: 'Exercices indisponibles pour le moment, réessaie dans un instant.' });
+    }
+  }
 
   async function usage(req: IncomingMessage, send: Send) {
     if (req.method !== 'GET') return send(405, { error: 'Method not allowed' });
@@ -79,6 +112,8 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     const path = (req.url ?? '').split('?')[0];
     if (path === '/api/token') await token(req, sender(res));
     else if (path === '/api/usage') await usage(req, sender(res));
+    else if (path === '/api/exercises') await exercises(req, sender(res), 'generate');
+    else if (path === '/api/exercises/check') await exercises(req, sender(res), 'check');
     else if (path === '/api/health') sender(res)(200, { ok: true });
     else return false;
     return true;

@@ -9,6 +9,7 @@ Lancer en local :  uv run main.py dev
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 
 from dotenv import load_dotenv
@@ -28,6 +29,7 @@ from datetime import datetime, timezone
 
 from accounts import record_lesson
 from config import LANGUAGES, LLMS, MAX_ENDPOINTING_DELAY, SessionConfig, env
+from corrections import PRICE_IN, PRICE_OUT, Corrector, record_errors
 from costs import CostTracker
 from prompts import build_greeting_instructions, build_instructions
 
@@ -36,6 +38,7 @@ load_dotenv()
 
 log = logging.getLogger("prof")
 METRICS_TOPIC = "prof.metrics"
+CORRECTIONS_TOPIC = "prof.corrections"
 
 
 # ─── Fabrication des briques selon la config ─────────────────────────────────
@@ -123,6 +126,33 @@ async def entrypoint(ctx: JobContext) -> None:
         latency = tracker.on_metrics(ev.metrics)
         if latency is not None:
             asyncio.create_task(publish(tracker.to_json(latency)))
+
+    # Corrections écrites : vérifiées en parallèle, sans retarder la voix du prof.
+    corrector = Corrector(cfg)
+    last_teacher: dict[str, str | None] = {"text": None}
+
+    async def _check(learner_text: str, teacher_before: str | None) -> None:
+        errors = await corrector.check(learner_text, teacher_before)
+        tracker.aux_llm_usd = (corrector.tokens_in * PRICE_IN + corrector.tokens_out * PRICE_OUT) / 1_000_000
+        if not errors:
+            return
+        try:
+            await ctx.room.local_participant.send_text(json.dumps({"errors": errors}), topic=CORRECTIONS_TOPIC)
+        except Exception:
+            log.debug("envoi des corrections impossible", exc_info=True)
+        if cfg.user_id:
+            await record_errors(cfg.user_id, cfg.lang, ctx.room.name, errors)
+
+    @session.on("conversation_item_added")
+    def _on_item(ev) -> None:
+        item = ev.item
+        if getattr(item, "type", None) != "message":
+            return
+        text = item.text_content
+        if item.role == "assistant":
+            last_teacher["text"] = text
+        elif item.role == "user" and text and corrector.enabled:
+            asyncio.create_task(_check(text, last_teacher["text"]))
 
     started_at = datetime.now(timezone.utc)
 

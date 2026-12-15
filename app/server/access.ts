@@ -37,7 +37,7 @@ export function accessEnvFrom(env: Record<string, string>): AccessEnv | null {
 }
 
 /** Vérifie le jeton de connexion Supabase envoyé par l'appli (fail closed). */
-async function verifyUser(cfg: AccessEnv, authHeader: string | undefined): Promise<string | null> {
+export async function verifyUser(cfg: AccessEnv, authHeader: string | undefined): Promise<string | null> {
   const token = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return null;
   const res = await fetch(`${cfg.supabaseUrl}/auth/v1/user`, {

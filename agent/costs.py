@@ -31,6 +31,7 @@ class CostTracker:
     llm_out: int = 0
     tts_chars: int = 0
     stt_seconds: float = 0.0
+    aux_llm_usd: float = 0.0  # corrections écrites (appels Haiku en parallèle)
     turns: list[float] = field(default_factory=list)
     _parts: dict[str, dict[str, float]] = field(default_factory=lambda: defaultdict(dict))
 
@@ -74,7 +75,8 @@ class CostTracker:
         mins = self.minutes()
         return {
             "llm": (self.llm_in * p["in"] + self.llm_cached_in * p["cached_in"]
-                    + self.llm_cache_write * p["cache_write"] + self.llm_out * p["out"]) / 1_000_000,
+                    + self.llm_cache_write * p["cache_write"] + self.llm_out * p["out"]) / 1_000_000
+                   + self.aux_llm_usd,
             "stt": self.stt_seconds / 60 * PRICES["stt_per_min"]["deepgram"],
             "tts": self.tts_chars * PRICES["tts_per_char"][self.cfg.tts],
             "avatar": mins * PRICES["avatar_per_min"][self.cfg.avatar],

@@ -81,7 +81,8 @@ Ouvrez http://localhost:5173, choisissez une combinaison, puis « Commencer le c
 
 1. Créez un projet sur https://supabase.com (région Europe, par exemple Frankfurt).
 2. **SQL Editor** → collez le contenu de `supabase/migrations/001_comptes.sql` → **Run**,
-   puis faites de même avec `002_privileges.sql` (droits d'accès aux tables).
+   puis faites de même avec `002_privileges.sql` (droits d'accès aux tables)
+   et `003_corrections_exercices.sql` (fautes relevées pendant les cours, exercices).
    Cela crée les profils, les droits (essai gratuit de 7 jours / 60 min à l'inscription)
    et le journal des séances, protégés par Row Level Security.
 3. **Authentication → URL Configuration** : Site URL = `http://localhost:5173`
