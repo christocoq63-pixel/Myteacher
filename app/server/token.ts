@@ -13,7 +13,7 @@ import catalog from '../../shared/teachers.json' with { type: 'json' };
 export const AGENT_NAME = 'prof';
 
 const ALLOWED = {
-  lang: ['en', 'es', 'de', 'it', 'pt', 'fr', 'mfe'],
+  lang: ['en', 'es', 'de', 'it', 'pt', 'fr', 'ar', 'mfe'],
   level: ['beginner', 'intermediate', 'advanced'],
   native: ['fr', 'en', 'es', 'pt', 'de'],
   llm: ['claude-haiku', 'mistral-small', 'mistral-medium'],

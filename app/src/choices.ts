@@ -24,6 +24,7 @@ export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent'>, { labe
       { value: 'it', label: 'Italien' },
       { value: 'pt', label: 'Portugais' },
       { value: 'fr', label: 'Français' },
+      { value: 'ar', label: 'Arabe' },
       { value: 'mfe', label: 'Créole mauricien', hint: 'transcription et voix françaises pour l’instant' },
     ],
   },

@@ -86,6 +86,7 @@ button { font: inherit; cursor: pointer; }
 .corrections h3 { margin: 0 0 6px; font-size: 0.95rem; color: #1e3a5f; }
 .corrections ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .corrections li { border-left: 3px solid #e8735a; padding-left: 8px; }
+.corrections bdi { unicode-bidi: isolate; }
 .corrections .wrong { text-decoration: line-through; color: #b0483a; }
 .corrections .right { font-weight: 600; color: #2f7a52; }
 .corrections .cat { margin-left: 8px; font-size: 0.7rem; background: #f5efe6; border-radius: 8px; padding: 1px 6px; color: #1e3a5f; }

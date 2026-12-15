@@ -122,7 +122,7 @@ export function ExercisesScreen({ lang, langLabel, native, onBack }: Props) {
             {CATEGORY_LABELS[exercises[index].category] ?? exercises[index].category}
           </p>
           <p className="ex-instruction">{exercises[index].instruction}</p>
-          <p className="ex-prompt">{exercises[index].prompt}</p>
+          <p className="ex-prompt" dir="auto">{exercises[index].prompt}</p>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -138,6 +138,7 @@ export function ExercisesScreen({ lang, langLabel, native, onBack }: Props) {
               disabled={Boolean(verdict) || checking}
               autoFocus
               lang={lang}
+              dir="auto"
               autoCapitalize="off"
               autoComplete="off"
               spellCheck={false}

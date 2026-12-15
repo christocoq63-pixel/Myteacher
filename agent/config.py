@@ -35,6 +35,7 @@ LANGUAGES: dict[str, dict[str, str]] = {
     "it": {"name": "Italian", "stt": "multi", "eleven": "it"},
     "pt": {"name": "Portuguese", "stt": "multi", "eleven": "pt"},
     "fr": {"name": "French", "stt": "multi", "eleven": "fr"},
+    "ar": {"name": "Arabic", "stt": "ar", "eleven": "ar"},
     "mfe": {"name": "Mauritian Creole (Kreol Morisien)", "stt": "fr", "eleven": "fr"},
 }
 

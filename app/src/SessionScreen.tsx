@@ -170,7 +170,7 @@ function CorrectionsPanel() {
           .reverse()
           .map((c, i) => (
             <li key={items.length - i}>
-              <span className="wrong">{c.original}</span> → <span className="right">{c.correction}</span>
+              <bdi className="wrong">{c.original}</bdi> → <bdi className="right">{c.correction}</bdi>
               <small className="cat">{CATEGORY_LABELS[c.category] ?? c.category}</small>
               {c.explanation && <p>{c.explanation}</p>}
             </li>
@@ -227,7 +227,7 @@ function Transcript() {
       {transcriptions.map((t) => {
         const mine = t.participantInfo.identity === localParticipant.identity;
         return (
-          <p key={t.streamInfo.id} className={mine ? 'line me' : 'line prof'}>
+          <p key={t.streamInfo.id} className={mine ? 'line me' : 'line prof'} dir="auto">
             {t.text}
           </p>
         );

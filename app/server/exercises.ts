@@ -15,7 +15,7 @@ import { type AccessEnv, fetchUsage, verifyUser } from './access.ts';
 const MODEL = 'claude-haiku-5-5';
 
 const LANG_NAMES: Record<string, string> = {
-  en: 'English', es: 'Spanish', de: 'German', it: 'Italian', pt: 'Portuguese', fr: 'French',
+  en: 'English', es: 'Spanish', de: 'German', it: 'Italian', pt: 'Portuguese', fr: 'French', ar: 'Arabic',
 };
 const NATIVE_NAMES: Record<string, string> = {
   fr: 'French', en: 'English', es: 'Spanish', pt: 'Portuguese', de: 'German',
