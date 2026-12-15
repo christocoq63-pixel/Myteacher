@@ -133,3 +133,5 @@ button.secondary:disabled { opacity: 0.5; cursor: not-allowed; }
 .lexicon { list-style: none; padding: 0; display: grid; gap: 8px; }
 .lexicon li { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
 .lexicon .example { margin: 4px 0 0; font-size: 0.9rem; }
+.word-card .link { background: none; border: none; padding: 0; margin-left: 6px; font: inherit; font-weight: 400; color: #1e3a5f; text-decoration: underline; cursor: pointer; }
+.saved.muted { color: #777; font-weight: 400; }

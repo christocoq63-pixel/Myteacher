@@ -17,7 +17,7 @@ const TOPICS: { id: string; label: string }[] = [
 
 type Article = { title: string; url: string; text: string; lang: string };
 type WordInfo = { lemma: string; translation: string; part_of_speech: string; explanation: string; example: string };
-type Picked = { word: string; sentence: string; info: WordInfo | null; error?: string; saved?: 'ok' | 'dup' };
+type Picked = { word: string; sentence: string; info: WordInfo | null; error?: string; saved?: 'ok' | 'dup' | 'removed'; savedId?: number };
 type LexEntry = { id: number; word: string; translation: string; explanation: string | null; example: string | null; created_at: string };
 
 async function post<T>(url: string, body: unknown): Promise<T> {
@@ -110,28 +110,49 @@ export function ReaderScreen({ lang, langLabel, level, native, onBack }: Props) 
     }
   };
 
+  // Chaque mot touché est enregistré automatiquement dans le lexique
+  // (un bouton permet de le retirer s'il était déjà connu).
+  const save = async (word: string, sentence: string, info: WordInfo) => {
+    if (!supabase) return;
+    const { data, error: err } = await supabase
+      .from('lexicon')
+      .insert({
+        lang,
+        word: info.lemma || word,
+        translation: info.translation,
+        explanation: info.explanation,
+        example: info.example,
+        context: sentence,
+        source_url: article?.url ?? null,
+      })
+      .select('id')
+      .single();
+    setPicked((p) =>
+      p && p.word === word
+        ? err
+          ? err.code === '23505'
+            ? { ...p, saved: 'dup' }
+            : { ...p, error: `Pas enregistré dans le lexique : ${err.message}` }
+          : { ...p, saved: 'ok', savedId: (data as { id: number }).id }
+        : p,
+    );
+  };
+
+  const unsave = async () => {
+    if (!supabase || !picked?.savedId) return;
+    const { error: err } = await supabase.from('lexicon').delete().eq('id', picked.savedId);
+    if (!err) setPicked((p) => (p ? { ...p, saved: 'removed', savedId: undefined } : p));
+  };
+
   const onWord = async (word: string, sentence: string) => {
     setPicked({ word, sentence, info: null });
     try {
       const info = await post<WordInfo>('/api/reader/word', { lang, native, word, sentence });
       setPicked((p) => (p && p.word === word ? { ...p, info } : p));
+      void save(word, sentence, info);
     } catch (e) {
       setPicked((p) => (p && p.word === word ? { ...p, error: (e as Error).message } : p));
     }
-  };
-
-  const save = async () => {
-    if (!picked?.info || !supabase) return;
-    const { error: err } = await supabase.from('lexicon').insert({
-      lang,
-      word: picked.info.lemma || picked.word,
-      translation: picked.info.translation,
-      explanation: picked.info.explanation,
-      example: picked.info.example,
-      context: picked.sentence,
-      source_url: article?.url ?? null,
-    });
-    setPicked((p) => (p ? { ...p, saved: err ? (err.code === '23505' ? 'dup' : undefined) : 'ok', error: err && err.code !== '23505' ? err.message : p.error } : p));
   };
 
   const text = mode === 'simple' && simple ? simple : article?.text;
@@ -167,7 +188,7 @@ export function ReaderScreen({ lang, langLabel, level, native, onBack }: Props) 
 
           {error && <p className="card warn">{error}</p>}
           {loading && <p className="card">{loading}</p>}
-          {!article && !loading && !error && <p className="card">Choisis un sujet : tu liras un vrai texte de Wikipédia en {langLabel.toLowerCase()}. Touche un mot pour sa traduction.</p>}
+          {!article && !loading && !error && <p className="card">Choisis un sujet : tu liras un vrai texte de Wikipédia en {langLabel.toLowerCase()}. Touche un mot pour sa traduction : il s’ajoute tout seul à ton lexique.</p>}
 
           {article && (
             <article className="card text">
@@ -197,9 +218,14 @@ export function ReaderScreen({ lang, langLabel, level, native, onBack }: Props) 
                   <p><b>{picked.info.translation}</b> <small>{picked.info.part_of_speech}</small></p>
                   <p>{picked.info.explanation}</p>
                   <p className="example" dir="auto">« {picked.info.example} »</p>
-                  {picked.saved === 'ok' ? <p className="saved">✓ Ajouté à ton lexique</p>
-                    : picked.saved === 'dup' ? <p className="saved">Déjà dans ton lexique</p>
-                    : <button className="start" onClick={() => void save()}>+ Ajouter à mon lexique</button>}
+                  {picked.saved === 'ok' && (
+                    <p className="saved">
+                      ✓ Ajouté à ton lexique{' '}
+                      <button className="link" onClick={() => void unsave()}>Retirer</button>
+                    </p>
+                  )}
+                  {picked.saved === 'dup' && <p className="saved">✓ Déjà dans ton lexique</p>}
+                  {picked.saved === 'removed' && <p className="saved muted">Retiré du lexique</p>}
                 </>
               )}
             </aside>
@@ -229,7 +255,7 @@ function Lexicon({ lang }: { lang: string }) {
   };
 
   if (items === null) return <p className="card">Chargement…</p>;
-  if (items.length === 0) return <p className="card">Ton lexique est vide. Pendant la lecture, touche un mot puis « Ajouter à mon lexique ».</p>;
+  if (items.length === 0) return <p className="card">Ton lexique est vide. Pendant la lecture, touche un mot : il s’ajoute ici tout seul.</p>;
   return (
     <ul className="lexicon">
       {items.map((x) => (
