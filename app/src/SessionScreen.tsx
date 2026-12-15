@@ -18,8 +18,9 @@ import { authHeaders } from './auth';
 import { teacherById } from './catalog';
 import { TeacherAvatar3D } from './TeacherAvatar3D';
 import { TeacherFace } from './TeacherFace';
+import { scenarioById } from './scenarios';
 
-type Props = { choice: Choice; onEnd: () => void };
+type Props = { choice: Choice; scenario?: string; onEnd: () => void };
 
 const STATE_LABEL: Record<string, string> = {
   disconnected: 'Déconnecté',
@@ -33,7 +34,7 @@ const STATE_LABEL: Record<string, string> = {
   failed: 'Erreur',
 };
 
-export function SessionScreen({ choice, onEnd }: Props) {
+export function SessionScreen({ choice, scenario = '', onEnd }: Props) {
   const room = useMemo(() => new Room({ adaptiveStream: true, dynacast: true }), []);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
@@ -46,7 +47,7 @@ export function SessionScreen({ choice, onEnd }: Props) {
         const res = await fetch('/api/token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-          body: JSON.stringify(choice),
+          body: JSON.stringify({ ...choice, scenario }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -70,7 +71,7 @@ export function SessionScreen({ choice, onEnd }: Props) {
       room.off(RoomEvent.Disconnected, onDisconnected);
       room.disconnect();
     };
-  }, [room, choice]);
+  }, [room, choice, scenario]);
 
   return (
     <RoomContext.Provider value={room}>
@@ -88,7 +89,7 @@ export function SessionScreen({ choice, onEnd }: Props) {
                 cliquez sur le bouton micro.
               </div>
             )}
-            <Classroom choice={choice} connected={connected} onEnd={onEnd} />
+            <Classroom choice={choice} scenario={scenario} connected={connected} onEnd={onEnd} />
           </>
         )}
         <RoomAudioRenderer />
@@ -98,7 +99,8 @@ export function SessionScreen({ choice, onEnd }: Props) {
   );
 }
 
-function Classroom({ choice, connected, onEnd }: { choice: Choice; connected: boolean; onEnd: () => void }) {
+function Classroom({ choice, scenario, connected, onEnd }: { choice: Choice; scenario: string; connected: boolean; onEnd: () => void }) {
+  const sc = scenarioById(scenario);
   const { state, audioTrack, videoTrack } = useVoiceAssistant();
   const volume = useTrackVolume(audioTrack);
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
@@ -110,6 +112,12 @@ function Classroom({ choice, connected, onEnd }: { choice: Choice; connected: bo
         <button className="ghost" onClick={onEnd}>← Terminer</button>
         <span className={`status status--${state}`}>{connected ? STATE_LABEL[state] ?? state : 'Connexion…'}</span>
       </header>
+
+      {sc && (
+        <p className="scenario-banner">
+          {sc.emoji} <b>{sc.title}</b> — tu es {sc.user_role_fr}. Dis « stop » pour avoir le retour du prof.
+        </p>
+      )}
 
       <div className="stage">
         {videoTrack ? (

@@ -135,3 +135,14 @@ button.secondary:disabled { opacity: 0.5; cursor: not-allowed; }
 .lexicon .example { margin: 4px 0 0; font-size: 0.9rem; }
 .word-card .link { background: none; border: none; padding: 0; margin-left: 6px; font: inherit; font-weight: 400; color: #1e3a5f; text-decoration: underline; cursor: pointer; }
 .saved.muted { color: #777; font-weight: 400; }
+
+/* Mises en situation */
+.scenario-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.scenario-card { width: 100%; display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid #1e3a5f22; background: #fff; font: inherit; color: inherit; cursor: pointer; }
+.scenario-card:hover:not(:disabled) { border-color: #e8735a; }
+.scenario-card:disabled { opacity: 0.5; cursor: default; }
+.scenario-card b { display: block; color: #1e3a5f; }
+.scenario-card small { display: block; opacity: 0.8; margin-top: 2px; }
+.scenario-card .scenario-role { color: #e8735a; opacity: 1; font-weight: 600; }
+.scenario-emoji { font-size: 1.8rem; line-height: 1; }
+.scenario-banner { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: #fde3d8; color: #1e3a5f; font-size: 0.9rem; text-align: center; }

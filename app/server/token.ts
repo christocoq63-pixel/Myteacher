@@ -9,6 +9,7 @@
 
 import { AccessToken, RoomAgentDispatch, RoomConfiguration } from 'livekit-server-sdk';
 import catalog from '../../shared/teachers.json' with { type: 'json' };
+import scenarioCatalog from '../../shared/scenarios.json' with { type: 'json' };
 
 export const AGENT_NAME = 'prof';
 
@@ -30,9 +31,11 @@ export type SessionChoice = {
   avatar: string;
   teacher: string;
   accent: string;
+  scenario: string; // '' = conversation libre
 };
 
 const TEACHER_IDS = catalog.teachers.map((t) => t.id);
+const SCENARIO_IDS = scenarioCatalog.scenarios.map((s) => s.id);
 const ACCENT_IDS = catalog.accents as Record<string, { id: string }[]>;
 
 /** Ne garde que des valeurs connues : le client ne peut rien injecter d'autre. */
@@ -54,6 +57,7 @@ export function sanitizeChoice(input: unknown): SessionChoice {
     avatar: pick('avatar'),
     teacher: typeof raw.teacher === 'string' && TEACHER_IDS.includes(raw.teacher) ? raw.teacher : TEACHER_IDS[0],
     accent: typeof raw.accent === 'string' && accents.includes(raw.accent) ? raw.accent : (accents[0] ?? ''),
+    scenario: typeof raw.scenario === 'string' && SCENARIO_IDS.includes(raw.scenario) ? raw.scenario : '',
   };
 }
 

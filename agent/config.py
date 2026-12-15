@@ -73,6 +73,12 @@ PRICES = {
 }
 
 
+# Mises en situation (même fichier que l'appli).
+SCENARIOS: dict[str, dict] = {
+    s["id"]: s
+    for s in json.loads((Path(__file__).resolve().parent.parent / "shared" / "scenarios.json").read_text(encoding="utf-8"))["scenarios"]
+}
+
 _UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
@@ -86,6 +92,7 @@ class SessionConfig:
     avatar: str = "local"
     teacher: str = DEFAULT_TEACHER
     accent: str = ""  # vide → premier accent de la langue
+    scenario: str = ""  # vide → conversation libre ; sinon id de shared/scenarios.json
     # Posés par le serveur de jetons (jamais par le client) :
     user_id: str | None = None  # élève Supabase
     max_seconds: int = 0  # durée max du cours (minutes restantes) ; 0 = pas de limite
@@ -101,6 +108,10 @@ class SessionConfig:
     @property
     def accent_info(self) -> dict:
         return ACCENTS[self.lang][self.accent]
+
+    @property
+    def scenario_info(self) -> dict | None:
+        return SCENARIOS.get(self.scenario)
 
     def voice(self) -> dict:
         """Voix du prof pour cet accent : {"aura": ..., "azure": ...} (aura optionnelle)."""
@@ -132,6 +143,8 @@ class SessionConfig:
             cfg.avatar = data["avatar"]
         if data.get("teacher") in TEACHERS:
             cfg.teacher = data["teacher"]
+        if data.get("scenario") in SCENARIOS:
+            cfg.scenario = data["scenario"]
         uid = data.get("user_id")
         if isinstance(uid, str) and _UUID.fullmatch(uid):
             cfg.user_id = uid

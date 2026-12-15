@@ -62,11 +62,37 @@ Correcting the learner (your teacher role):
 
 If the learner is lost:
 - If they speak {native} or say they don't understand, simplify, say it again more slowly with easier words, and if needed give one short {native} hint, then return to {lang}.
+{_scenario_block(cfg)}"""
+
+
+def _scenario_block(cfg: SessionConfig) -> str:
+    sc = cfg.scenario_info
+    if not sc:
+        return ""
+    native = NATIVE_LANGUAGES[cfg.native]
+    return f"""
+ROLE-PLAY (this lesson is a real-life situation, not a free conversation):
+- Situation: {sc["title"]} — {sc["description"]}
+- You play: {sc["role"]}. Stay in character the whole time: tone, register, typical phrases and vocabulary of that role.
+  Invent realistic details (prices, names, times, dishes, streets) set in a country where the target language is spoken.
+- The learner plays: {sc["user_role"]}.
+- Goal for the learner: {sc["goal"]} Steer the scene so the learner has to do all of this, one step at a time.
+- Corrections stay light and in character: recast the correct form naturally in your line (as a native would rephrase), never stop the scene for a grammar lesson.
+- If the learner is stuck or speaks {native}, help them in character: offer a short model sentence they can repeat, then carry on.
+- If the learner explicitly asks to stop the role-play, step out of the role, give a two-sentence feedback in {native} (what went well, one thing to work on), then offer to replay the scene or start another one.
+- When the goal is reached, close the scene naturally in character, then step out of the role and give that short feedback in {native}.
 """
 
 
 def build_greeting_instructions(cfg: SessionConfig) -> str:
     native = NATIVE_LANGUAGES[cfg.native]
+    sc = cfg.scenario_info
+    if sc:
+        return (
+            f"Open the role-play now, directly in character as {sc['role']}, with one or two short lines in the target language "
+            "that start the scene naturally (for example a waiter: welcome, how many people?). Do not introduce yourself as a teacher. "
+            "Stay within the level constraints."
+        )
     return (
         "Greet the learner warmly in the target language, introduce yourself by name in one short sentence, "
         f"and ask one simple question to start the conversation. Stay within the level constraints. "

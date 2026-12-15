@@ -6,6 +6,7 @@ import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
 import { LoginScreen } from './LoginScreen';
 import { ExercisesScreen } from './ExercisesScreen';
 import { ReaderScreen } from './ReaderScreen';
+import { ScenariosScreen } from './ScenariosScreen';
 import { SessionScreen } from './SessionScreen';
 import { TeacherPortrait } from './TeacherPortrait';
 
@@ -41,6 +42,8 @@ function Home({ session }: { session: Session }) {
   const [inSession, setInSession] = useState(false);
   const [inExercises, setInExercises] = useState(false);
   const [inReader, setInReader] = useState(false);
+  const [inScenarios, setInScenarios] = useState(false);
+  const [scenario, setScenario] = useState(''); // '' = conversation libre
   const [usage, setUsage] = useState<Usage | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
@@ -74,8 +77,10 @@ function Home({ session }: { session: Session }) {
     return (
       <SessionScreen
         choice={choice}
+        scenario={scenario}
         onEnd={() => {
           setInSession(false);
+          setScenario('');
           window.setTimeout(refreshUsage, 1500); // le prof enregistre la séance en partant
         }}
       />
@@ -83,6 +88,21 @@ function Home({ session }: { session: Session }) {
   }
 
   const langLabel = OPTIONS.lang.options.find((o) => o.value === choice.lang)?.label ?? choice.lang;
+  if (inScenarios) {
+    return (
+      <ScenariosScreen
+        langLabel={langLabel}
+        level={choice.level}
+        disabled={Boolean(blocked)}
+        onBack={() => setInScenarios(false)}
+        onStart={(sc) => {
+          setScenario(sc.id);
+          setInScenarios(false);
+          setInSession(true);
+        }}
+      />
+    );
+  }
   if (inReader) {
     return (
       <ReaderScreen
@@ -176,6 +196,9 @@ function Home({ session }: { session: Session }) {
 
       <button className="start" disabled={Boolean(blocked)} onClick={() => setInSession(true)}>
         Commencer le cours
+      </button>
+      <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInScenarios(true)}>
+        🎭 Mises en situation en {langLabel.toLowerCase()}
       </button>
       {choice.lang !== 'mfe' && (
         <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInExercises(true)}>
