@@ -5,6 +5,7 @@ import { TEACHERS, accentsFor, validAccent } from './catalog';
 import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
 import { LoginScreen } from './LoginScreen';
 import { ExercisesScreen } from './ExercisesScreen';
+import { ReaderScreen } from './ReaderScreen';
 import { SessionScreen } from './SessionScreen';
 import { TeacherPortrait } from './TeacherPortrait';
 
@@ -39,6 +40,7 @@ function Home({ session }: { session: Session }) {
   const [choice, setChoice] = useState<Choice>(loadLocalChoice);
   const [inSession, setInSession] = useState(false);
   const [inExercises, setInExercises] = useState(false);
+  const [inReader, setInReader] = useState(false);
   const [usage, setUsage] = useState<Usage | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
@@ -81,6 +83,17 @@ function Home({ session }: { session: Session }) {
   }
 
   const langLabel = OPTIONS.lang.options.find((o) => o.value === choice.lang)?.label ?? choice.lang;
+  if (inReader) {
+    return (
+      <ReaderScreen
+        lang={choice.lang}
+        langLabel={langLabel}
+        level={choice.level}
+        native={choice.native}
+        onBack={() => setInReader(false)}
+      />
+    );
+  }
   if (inExercises) {
     return (
       <ExercisesScreen
@@ -167,6 +180,11 @@ function Home({ session }: { session: Session }) {
       {choice.lang !== 'mfe' && (
         <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInExercises(true)}>
           📝 Exercices sur mes fautes en {langLabel.toLowerCase()}
+        </button>
+      )}
+      {choice.lang !== 'mfe' && (
+        <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInReader(true)}>
+          📖 Lire de vrais textes en {langLabel.toLowerCase()}
         </button>
       )}
     </main>

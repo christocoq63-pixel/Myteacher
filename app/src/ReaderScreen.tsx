@@ -1,0 +1,246 @@
+// Lecture de vrais textes (Wikipédia) par sujet, version simplifiée au niveau
+// de l'élève, mots cliquables et lexique personnel (reprise du lecteur de MonProf).
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { authHeaders, supabase } from './auth';
+
+const TOPICS: { id: string; label: string }[] = [
+  { id: 'travel', label: '✈️ Voyage' },
+  { id: 'food', label: '🍲 Cuisine' },
+  { id: 'culture', label: '🎭 Culture' },
+  { id: 'history', label: '🏛️ Histoire' },
+  { id: 'science', label: '🔭 Sciences' },
+  { id: 'nature', label: '🌿 Nature' },
+  { id: 'sport', label: '⚽ Sport' },
+  { id: 'tech', label: '💻 Technologie' },
+  { id: 'health', label: '🧘 Santé' },
+];
+
+type Article = { title: string; url: string; text: string; lang: string };
+type WordInfo = { lemma: string; translation: string; part_of_speech: string; explanation: string; example: string };
+type Picked = { word: string; sentence: string; info: WordInfo | null; error?: string; saved?: 'ok' | 'dup' };
+type LexEntry = { id: number; word: string; translation: string; explanation: string | null; example: string | null; created_at: string };
+
+async function post<T>(url: string, body: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data as T;
+}
+
+const WORD_RE = /(\p{L}[\p{L}\p{M}'’-]*)/u;
+const SENTENCE_RE = /(?<=[.!?؟。])\s+/u;
+
+/** Paragraphe → phrases → mots cliquables. */
+function ClickableText({ text, onWord }: { text: string; onWord: (word: string, sentence: string) => void }) {
+  return (
+    <>
+      {text.split(/\n\n+/).map((para, pi) => (
+        <p key={pi} dir="auto">
+          {para.split(SENTENCE_RE).map((sentence, si) => (
+            <Fragment key={si}>
+              {sentence.split(WORD_RE).map((part, i) =>
+                i % 2 === 1 ? (
+                  <span key={i} className="word" role="button" tabIndex={0} onClick={() => onWord(part, sentence)}
+                    onKeyDown={(e) => e.key === 'Enter' && onWord(part, sentence)}>
+                    {part}
+                  </span>
+                ) : (
+                  part
+                ),
+              )}{' '}
+            </Fragment>
+          ))}
+        </p>
+      ))}
+    </>
+  );
+}
+
+type Props = { lang: string; langLabel: string; level: string; native: string; onBack: () => void };
+
+export function ReaderScreen({ lang, langLabel, level, native, onBack }: Props) {
+  const [tab, setTab] = useState<'read' | 'lexicon'>('read');
+  const [article, setArticle] = useState<Article | null>(null);
+  const [simple, setSimple] = useState<string | null>(null);
+  const [mode, setMode] = useState<'original' | 'simple'>('original');
+  const [loading, setLoading] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [lastTopic, setLastTopic] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Picked | null>(null);
+  const [seen, setSeen] = useState<string[]>([]);
+
+  const load = useCallback(
+    async (req: { topic?: string; query?: string }) => {
+      setLoading('Je cherche un texte…');
+      setError(null);
+      setPicked(null);
+      try {
+        const art = await post<Article>('/api/reader/article', { lang, ...req, exclude: seen });
+        setArticle(art);
+        setSimple(null);
+        setMode('original');
+        setSeen((s) => [...s.slice(-30), art.title]);
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        setLoading(null);
+      }
+    },
+    [lang, seen],
+  );
+
+  const showSimple = async () => {
+    if (!article) return;
+    setMode('simple');
+    if (simple) return;
+    setLoading('Je réécris le texte à ton niveau…');
+    try {
+      const r = await post<{ text: string }>('/api/reader/simplify', { lang, level, native, title: article.title, text: article.text });
+      setSimple(r.text);
+    } catch (e) {
+      setError((e as Error).message);
+      setMode('original');
+    } finally {
+      setLoading(null);
+    }
+  };
+
+  const onWord = async (word: string, sentence: string) => {
+    setPicked({ word, sentence, info: null });
+    try {
+      const info = await post<WordInfo>('/api/reader/word', { lang, native, word, sentence });
+      setPicked((p) => (p && p.word === word ? { ...p, info } : p));
+    } catch (e) {
+      setPicked((p) => (p && p.word === word ? { ...p, error: (e as Error).message } : p));
+    }
+  };
+
+  const save = async () => {
+    if (!picked?.info || !supabase) return;
+    const { error: err } = await supabase.from('lexicon').insert({
+      lang,
+      word: picked.info.lemma || picked.word,
+      translation: picked.info.translation,
+      explanation: picked.info.explanation,
+      example: picked.info.example,
+      context: picked.sentence,
+      source_url: article?.url ?? null,
+    });
+    setPicked((p) => (p ? { ...p, saved: err ? (err.code === '23505' ? 'dup' : undefined) : 'ok', error: err && err.code !== '23505' ? err.message : p.error } : p));
+  };
+
+  const text = mode === 'simple' && simple ? simple : article?.text;
+
+  return (
+    <main className="setup reader">
+      <header className="account">
+        <button className="ghost" onClick={onBack}>← Retour</button>
+      </header>
+      <h1>Lecture <small>{langLabel}</small></h1>
+
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'read'} className={tab === 'read' ? 'tab on' : 'tab'} onClick={() => setTab('read')}>Lire</button>
+        <button role="tab" aria-selected={tab === 'lexicon'} className={tab === 'lexicon' ? 'tab on' : 'tab'} onClick={() => setTab('lexicon')}>Mon lexique</button>
+      </div>
+
+      {tab === 'lexicon' ? (
+        <Lexicon lang={lang} />
+      ) : (
+        <>
+          <div className="topics">
+            {TOPICS.map((t) => (
+              <button key={t.id} className={lastTopic === t.id ? 'chip on' : 'chip'} disabled={Boolean(loading)}
+                onClick={() => { setLastTopic(t.id); void load({ topic: t.id }); }}>
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <form className="search" onSubmit={(e) => { e.preventDefault(); if (query.trim()) { setLastTopic(null); void load({ query }); } }}>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Ou un sujet précis (en ${langLabel.toLowerCase()} ou en français)`} />
+            <button className="secondary" disabled={Boolean(loading) || !query.trim()}>Chercher</button>
+          </form>
+
+          {error && <p className="card warn">{error}</p>}
+          {loading && <p className="card">{loading}</p>}
+          {!article && !loading && !error && <p className="card">Choisis un sujet : tu liras un vrai texte de Wikipédia en {langLabel.toLowerCase()}. Touche un mot pour sa traduction.</p>}
+
+          {article && (
+            <article className="card text">
+              <h2 dir="auto">{article.title}</h2>
+              <div className="modes">
+                <button className={mode === 'original' ? 'chip on' : 'chip'} onClick={() => setMode('original')}>Texte original</button>
+                <button className={mode === 'simple' ? 'chip on' : 'chip'} onClick={() => void showSimple()} disabled={Boolean(loading)}>Version simplifiée</button>
+              </div>
+              {text && <ClickableText text={text} onWord={(w, s) => void onWord(w, s)} />}
+              <p className="source">
+                {mode === 'simple' ? 'Adapté de ' : 'Source : '}
+                <a href={article.url} target="_blank" rel="noreferrer">« {article.title} », Wikipédia</a> — licence{' '}
+                <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
+              </p>
+              {lastTopic && <button className="secondary" onClick={() => void load({ topic: lastTopic })} disabled={Boolean(loading)}>Un autre texte sur ce sujet</button>}
+            </article>
+          )}
+
+          {picked && (
+            <aside className="word-card" role="dialog" aria-label={`Le mot ${picked.word}`}>
+              <button className="close ghost" onClick={() => setPicked(null)} aria-label="Fermer">✕</button>
+              <h3 dir="auto">{picked.info?.lemma || picked.word}</h3>
+              {picked.error && <p className="warn">{picked.error}</p>}
+              {!picked.info && !picked.error && <p>…</p>}
+              {picked.info && (
+                <>
+                  <p><b>{picked.info.translation}</b> <small>{picked.info.part_of_speech}</small></p>
+                  <p>{picked.info.explanation}</p>
+                  <p className="example" dir="auto">« {picked.info.example} »</p>
+                  {picked.saved === 'ok' ? <p className="saved">✓ Ajouté à ton lexique</p>
+                    : picked.saved === 'dup' ? <p className="saved">Déjà dans ton lexique</p>
+                    : <button className="start" onClick={() => void save()}>+ Ajouter à mon lexique</button>}
+                </>
+              )}
+            </aside>
+          )}
+        </>
+      )}
+    </main>
+  );
+}
+
+function Lexicon({ lang }: { lang: string }) {
+  const [items, setItems] = useState<LexEntry[] | null>(null);
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase
+      .from('lexicon')
+      .select('id,word,translation,explanation,example,created_at')
+      .eq('lang', lang)
+      .order('created_at', { ascending: false })
+      .then(({ data }) => setItems((data as LexEntry[] | null) ?? []));
+  }, [lang]);
+
+  const remove = async (id: number) => {
+    if (!supabase) return;
+    await supabase.from('lexicon').delete().eq('id', id);
+    setItems((list) => list?.filter((x) => x.id !== id) ?? null);
+  };
+
+  if (items === null) return <p className="card">Chargement…</p>;
+  if (items.length === 0) return <p className="card">Ton lexique est vide. Pendant la lecture, touche un mot puis « Ajouter à mon lexique ».</p>;
+  return (
+    <ul className="lexicon">
+      {items.map((x) => (
+        <li key={x.id} className="card">
+          <div>
+            <b dir="auto">{x.word}</b> — {x.translation}
+            {x.example && <p className="example" dir="auto">« {x.example} »</p>}
+          </div>
+          <button className="ghost" onClick={() => void remove(x.id)} aria-label={`Supprimer ${x.word}`}>🗑</button>
+        </li>
+      ))}
+    </ul>
+  );
+}

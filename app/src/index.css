@@ -106,3 +106,30 @@ button.secondary:disabled { opacity: 0.5; cursor: not-allowed; }
 .verdict.ok { background: #e3f4ea; color: #1f5e3c; }
 .verdict.ko { background: #fde9e4; color: #8a3324; }
 .ex-rule { font-size: 0.9rem; opacity: 0.9; }
+
+/* Lecture */
+.tabs { display: flex; gap: 6px; margin: 8px 0 12px; }
+.tab { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid #1e3a5f33; background: #fff; font: inherit; cursor: pointer; color: #1e3a5f; }
+.tab.on { background: #1e3a5f; color: #fff; }
+.topics, .modes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.chip { padding: 6px 12px; border-radius: 999px; border: 1px solid #1e3a5f33; background: #fff; font: inherit; cursor: pointer; color: #1e3a5f; }
+.chip.on { background: #e8735a; border-color: #e8735a; color: #fff; }
+.chip:disabled { opacity: 0.5; }
+.search { display: flex; gap: 6px; margin-bottom: 10px; }
+.search input { flex: 1; font: inherit; padding: 8px 10px; border-radius: 10px; border: 1px solid #ccc; }
+.search .secondary { width: auto; margin: 0; padding: 8px 14px; }
+.reader .text p { line-height: 1.7; font-size: 1.05rem; }
+.reader .text h2 { margin-top: 0; color: #1e3a5f; }
+.word { cursor: pointer; border-radius: 4px; }
+.word:hover, .word:focus { background: #fde3d8; outline: none; }
+.source { font-size: 0.75rem !important; opacity: 0.7; }
+.word-card { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(520px, calc(100% - 24px)); background: #fff; border-radius: 16px; box-shadow: 0 8px 30px rgba(0,0,0,0.2); padding: 14px 16px; z-index: 20; }
+.word-card h3 { margin: 0 0 4px; color: #1e3a5f; }
+.word-card p { margin: 4px 0; }
+.word-card .close { position: absolute; top: 8px; right: 10px; }
+.word-card .start { margin-top: 8px; }
+.example { font-style: italic; opacity: 0.85; }
+.saved { color: #2f7a52; font-weight: 600; }
+.lexicon { list-style: none; padding: 0; display: grid; gap: 8px; }
+.lexicon li { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.lexicon .example { margin: 4px 0 0; font-size: 0.9rem; }

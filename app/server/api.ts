@@ -7,6 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { accessEnvFrom, checkAccess } from './access.ts';
 import { checkAnswer, generateExercises } from './exercises.ts';
+import { explainWord, getArticle, simplify } from './reader.ts';
 import { createSessionToken, sanitizeChoice } from './token.ts';
 
 type Send = (status: number, body: unknown) => void;
@@ -57,6 +58,26 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     } catch (e) {
       console.error('exercices', e);
       return send(502, { error: 'Exercices indisponibles pour le moment, réessaie dans un instant.' });
+    }
+  }
+
+  async function reader(req: IncomingMessage, send: Send, action: 'article' | 'simplify' | 'word') {
+    if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
+    if (!access) return send(500, missingSupabase);
+    if (action !== 'article' && !ANTHROPIC_API_KEY) return send(500, { error: 'ANTHROPIC_API_KEY manquante.' });
+    const body = await readJson(req);
+    if (!body) return send(400, { error: 'JSON invalide' });
+    try {
+      const r =
+        action === 'article'
+          ? await getArticle(access, req.headers.authorization, body)
+          : action === 'simplify'
+            ? await simplify(access, ANTHROPIC_API_KEY!, req.headers.authorization, body)
+            : await explainWord(access, ANTHROPIC_API_KEY!, req.headers.authorization, body);
+      return send(r.status, r.body);
+    } catch (e) {
+      console.error('lecture', e);
+      return send(502, { error: 'Lecture indisponible pour le moment, réessaie dans un instant.' });
     }
   }
 
@@ -114,6 +135,9 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     else if (path === '/api/usage') await usage(req, sender(res));
     else if (path === '/api/exercises') await exercises(req, sender(res), 'generate');
     else if (path === '/api/exercises/check') await exercises(req, sender(res), 'check');
+    else if (path === '/api/reader/article') await reader(req, sender(res), 'article');
+    else if (path === '/api/reader/simplify') await reader(req, sender(res), 'simplify');
+    else if (path === '/api/reader/word') await reader(req, sender(res), 'word');
     else if (path === '/api/health') sender(res)(200, { ok: true });
     else return false;
     return true;
