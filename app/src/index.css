@@ -146,3 +146,12 @@ button.secondary:disabled { opacity: 0.5; cursor: not-allowed; }
 .scenario-card .scenario-role { color: #e8735a; opacity: 1; font-weight: 600; }
 .scenario-emoji { font-size: 1.8rem; line-height: 1; }
 .scenario-banner { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: #fde3d8; color: #1e3a5f; font-size: 0.9rem; text-align: center; }
+
+/* Graphique de prononciation */
+.voice-panel { margin: 6px 0; }
+.voice-toggle { width: 100%; font-size: 0.9rem; }
+.voice-graph { margin: 6px 0 0; }
+.voice-graph figcaption { font-size: 0.8rem; color: #1e3a5f; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
+.voice-graph canvas { display: block; width: 100%; border-radius: 10px; background: #0e0e1e; }
+.voice-dot { display: inline-block; width: 14px; height: 4px; border-radius: 2px; }
+.voice-help { font-size: 0.78rem; opacity: 0.75; margin: 6px 2px 0; }

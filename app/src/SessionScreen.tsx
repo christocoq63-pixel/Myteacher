@@ -19,6 +19,7 @@ import { teacherById } from './catalog';
 import { TeacherAvatar3D } from './TeacherAvatar3D';
 import { TeacherFace } from './TeacherFace';
 import { scenarioById } from './scenarios';
+import { VoiceGraph } from './VoiceGraph';
 
 type Props = { choice: Choice; scenario?: string; onEnd: () => void };
 
@@ -134,6 +135,7 @@ function Classroom({ choice, scenario, connected, onEnd }: { choice: Choice; sce
         )}
       </div>
 
+      <VoicePanel teacherTrack={audioTrack?.publication?.track?.mediaStreamTrack} teacherName={teacherById(choice.teacher).name} />
       <Transcript />
       <CorrectionsPanel />
 
@@ -189,6 +191,33 @@ function CorrectionsPanel() {
 }
 
 // Barre de niveau : bouge quand l'élève parle (vérifie que le micro capte).
+// Graphiques de prononciation : la voix du prof au-dessus, la mienne en dessous.
+function VoicePanel({ teacherTrack, teacherName }: { teacherTrack?: MediaStreamTrack; teacherName: string }) {
+  const [open, setOpen] = useState(() => localStorage.getItem('pref:voiceGraph') === '1');
+  const { microphoneTrack } = useLocalParticipant();
+  const toggle = () => {
+    setOpen(!open);
+    localStorage.setItem('pref:voiceGraph', open ? '0' : '1');
+  };
+  return (
+    <section className="voice-panel">
+      <button className="ghost voice-toggle" onClick={toggle} aria-expanded={open}>
+        {open ? '📈 Masquer le graphique de prononciation' : '📈 Voir le graphique de prononciation'}
+      </button>
+      {open && (
+        <>
+          <VoiceGraph track={teacherTrack} label={teacherName} lineColor="#7fd3ff" />
+          <VoiceGraph track={microphoneTrack?.track?.mediaStreamTrack} label="Moi" lineColor="#7dffa8" />
+          <p className="voice-help">
+            Le fond montre les fréquences de chaque son (grave en bas, aigu en haut) : compare tes voyelles et tes « s » avec
+            ceux du prof. La ligne montre la mélodie de la phrase : essaie de faire monter et descendre ta voix comme lui.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function MicLevel() {
   const { microphoneTrack, isMicrophoneEnabled } = useLocalParticipant();
   const track = microphoneTrack?.track instanceof LocalAudioTrack ? microphoneTrack.track : undefined;
