@@ -10,9 +10,15 @@ export type Choice = {
   avatar: string;
   teacher: string; // id dans shared/teachers.json
   accent: string; // id d'accent pour la langue choisie
+  speed: string; // vitesse de la voix du prof ('1' = normale)
 };
 
 type Option = { value: string; label: string; hint?: string };
+
+export const SPEEDS = ['0.8', '0.9', '1', '1.1', '1.2', '1.3', '1.4', '1.5'];
+export function speedLabel(v: string): string {
+  return v === '1' ? 'Normale' : `×${v.replace('.', ',')}`;
+}
 
 export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent'>, { label: string; options: Option[] }> = {
   lang: {
@@ -54,6 +60,10 @@ export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent'>, { labe
       { value: 'mistral-medium', label: 'Mistral Medium', hint: 'hébergé en Europe' },
     ],
   },
+  speed: {
+    label: 'Vitesse de la voix du prof',
+    options: SPEEDS.map((v) => ({ value: v, label: speedLabel(v) })),
+  },
   tts: {
     label: 'Voix',
     options: [
@@ -80,4 +90,5 @@ export const DEFAULT_CHOICE: Choice = {
   avatar: 'local',
   teacher: 'anna',
   accent: 'en-US',
+  speed: '1',
 };

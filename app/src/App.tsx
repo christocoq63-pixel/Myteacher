@@ -78,6 +78,7 @@ function Home({ session }: { session: Session }) {
       <SessionScreen
         choice={choice}
         scenario={scenario}
+        onSpeed={(v) => update('speed', v)}
         onEnd={() => {
           setInSession(false);
           setScenario('');

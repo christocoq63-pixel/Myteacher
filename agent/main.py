@@ -24,11 +24,12 @@ from livekit.agents import (
     metrics,
 )
 from livekit.plugins import anthropic, azure, deepgram, elevenlabs, mistralai, silero, simli
+from livekit.plugins.azure.tts import ProsodyConfig as AzureProsody
 
 from datetime import datetime, timezone
 
 from accounts import record_lesson
-from config import LANGUAGES, LLMS, MAX_ENDPOINTING_DELAY, SessionConfig, env
+from config import LANGUAGES, LLMS, MAX_ENDPOINTING_DELAY, SessionConfig, env, parse_speed
 from corrections import PRICE_IN, PRICE_OUT, Corrector, record_errors
 from costs import CostTracker
 from prompts import build_greeting_instructions, build_instructions
@@ -39,6 +40,7 @@ load_dotenv()
 log = logging.getLogger("prof")
 METRICS_TOPIC = "prof.metrics"
 CORRECTIONS_TOPIC = "prof.corrections"
+SPEED_TOPIC = "prof.speed"
 
 
 # ─── Fabrication des briques selon la config ─────────────────────────────────
@@ -63,17 +65,35 @@ def make_tts(cfg: SessionConfig):
         log.warning("ElevenLabs demandé mais ELEVENLABS_API_KEY absente : voix Deepgram Aura-2 utilisée")
         cfg.tts = "deepgram"
     if cfg.tts == "elevenlabs":
-        return elevenlabs.TTS(
+        tts = elevenlabs.TTS(
             voice_id=env("ELEVENLABS_VOICE_ID") or "hpp4J3VqNfWAUOO0d1Us",
             model="eleven_flash_v2_5",
             language=lang["eleven"],
         )
-    if cfg.tts == "deepgram":
-        if voice.get("aura"):
-            return deepgram.TTS(model=voice["aura"])
-        log.info("Pas de voix Aura-2 pour %s / %s : voix Azure utilisée", cfg.teacher, cfg.accent)
-        cfg.tts = "azure"  # pour que le coût affiché corresponde à la voix réelle
-    return azure.TTS(voice=voice["azure"])
+    elif cfg.tts == "deepgram" and voice.get("aura"):
+        tts = deepgram.TTS(model=voice["aura"])
+    else:
+        if cfg.tts == "deepgram":
+            log.info("Pas de voix Aura-2 pour %s / %s : voix Azure utilisée", cfg.teacher, cfg.accent)
+            cfg.tts = "azure"  # pour que le coût affiché corresponde à la voix réelle
+        tts = azure.TTS(voice=voice["azure"])
+    set_speed(tts, cfg.speed)
+    return tts
+
+
+def set_speed(tts, speed: float) -> None:
+    """Règle la vitesse de la voix ; s'applique dès la phrase suivante."""
+    if isinstance(tts, deepgram.TTS):
+        tts.update_options(speed=None if speed == 1.0 else speed)  # Aura-2 : 0,7 à 1,5
+    elif isinstance(tts, azure.TTS):
+        tts.update_options(prosody=AzureProsody(rate=float(speed)))
+    elif isinstance(tts, elevenlabs.TTS):
+        # ElevenLabs n'accepte que 0,8 à 1,2.
+        tts.update_options(
+            voice_settings=elevenlabs.VoiceSettings(
+                stability=0.5, similarity_boost=0.75, speed=max(0.8, min(1.2, speed))
+            )
+        )
 
 
 class Prof(Agent):
@@ -100,11 +120,12 @@ async def entrypoint(ctx: JobContext) -> None:
     cfg = SessionConfig.from_metadata(ctx.job.metadata)
     log.info("Nouvelle session : %s", cfg)
 
+    tts = make_tts(cfg)
     session = AgentSession(
         vad=ctx.proc.userdata["vad"],
         stt=make_stt(cfg),
         llm=make_llm(cfg),
-        tts=make_tts(cfg),
+        tts=tts,
         turn_handling={
             # Commence à réfléchir ET à préparer la voix pendant que l'élève finit sa phrase.
             "preemptive_generation": {"enabled": True, "preemptive_tts": True},
@@ -153,6 +174,16 @@ async def entrypoint(ctx: JobContext) -> None:
             last_teacher["text"] = text
         elif item.role == "user" and text and corrector.enabled:
             asyncio.create_task(_check(text, last_teacher["text"]))
+
+    # Vitesse de la voix changée par l'élève pendant le cours.
+    async def _read_speed(reader) -> None:
+        speed = parse_speed(await reader.read_all())
+        if speed is not None:
+            cfg.speed = speed
+            set_speed(tts, speed)
+            log.info("Vitesse de la voix : x%s", speed)
+
+    ctx.room.register_text_stream_handler(SPEED_TOPIC, lambda reader, _who: asyncio.create_task(_read_speed(reader)))
 
     started_at = datetime.now(timezone.utc)
 

@@ -20,6 +20,7 @@ const ALLOWED = {
   llm: ['claude-haiku', 'mistral-small', 'mistral-medium'],
   tts: ['azure', 'elevenlabs', 'deepgram'],
   avatar: ['local', 'simli'],
+  speed: ['1', '0.8', '0.9', '1.1', '1.2', '1.3', '1.4', '1.5'],
 } as const;
 
 export type SessionChoice = {
@@ -31,6 +32,7 @@ export type SessionChoice = {
   avatar: string;
   teacher: string;
   accent: string;
+  speed: string;
   scenario: string; // '' = conversation libre
 };
 
@@ -55,6 +57,7 @@ export function sanitizeChoice(input: unknown): SessionChoice {
     llm: pick('llm'),
     tts: pick('tts'),
     avatar: pick('avatar'),
+    speed: pick('speed'),
     teacher: typeof raw.teacher === 'string' && TEACHER_IDS.includes(raw.teacher) ? raw.teacher : TEACHER_IDS[0],
     accent: typeof raw.accent === 'string' && accents.includes(raw.accent) ? raw.accent : (accents[0] ?? ''),
     scenario: typeof raw.scenario === 'string' && SCENARIO_IDS.includes(raw.scenario) ? raw.scenario : '',

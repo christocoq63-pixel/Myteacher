@@ -43,6 +43,20 @@ NATIVE_LANGUAGES = {"fr": "French", "en": "English", "es": "Spanish", "pt": "Por
 
 LEVELS = ("beginner", "intermediate", "advanced")
 
+# Vitesse de la voix du prof (1 = normale). Modifiable aussi pendant le cours.
+SPEEDS = (0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5)
+
+
+def parse_speed(value) -> float | None:
+    """Vitesse autorisée la plus proche de la valeur reçue, ou None si invalide."""
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not SPEEDS[0] - 0.05 <= v <= SPEEDS[-1] + 0.05:
+        return None
+    return min(SPEEDS, key=lambda s: abs(s - v))
+
 # Silence (s) au-delà duquel on considère que l'élève a fini sa phrase.
 # Un débutant cherche ses mots : on l'attend plus longtemps.
 MAX_ENDPOINTING_DELAY = {"beginner": 2.0, "intermediate": 1.6, "advanced": 1.3}
@@ -92,6 +106,7 @@ class SessionConfig:
     avatar: str = "local"
     teacher: str = DEFAULT_TEACHER
     accent: str = ""  # vide → premier accent de la langue
+    speed: float = 1.0  # vitesse de la voix du prof
     scenario: str = ""  # vide → conversation libre ; sinon id de shared/scenarios.json
     # Posés par le serveur de jetons (jamais par le client) :
     user_id: str | None = None  # élève Supabase
@@ -143,6 +158,9 @@ class SessionConfig:
             cfg.avatar = data["avatar"]
         if data.get("teacher") in TEACHERS:
             cfg.teacher = data["teacher"]
+        speed = parse_speed(data.get("speed"))
+        if speed is not None:
+            cfg.speed = speed
         if data.get("scenario") in SCENARIOS:
             cfg.scenario = data["scenario"]
         uid = data.get("user_id")

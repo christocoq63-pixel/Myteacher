@@ -147,11 +147,16 @@ button.secondary:disabled { opacity: 0.5; cursor: not-allowed; }
 .scenario-emoji { font-size: 1.8rem; line-height: 1; }
 .scenario-banner { margin: 0 0 8px; padding: 8px 12px; border-radius: 12px; background: #fde3d8; color: #1e3a5f; font-size: 0.9rem; text-align: center; }
 
-/* Graphique de prononciation */
+/* Graphique de prononciation (mélodie de ma voix) */
 .voice-panel { margin: 6px 0; }
 .voice-toggle { width: 100%; font-size: 0.9rem; }
 .voice-graph { margin: 6px 0 0; }
-.voice-graph figcaption { font-size: 0.8rem; color: #1e3a5f; margin-bottom: 2px; display: flex; align-items: center; gap: 6px; }
-.voice-graph canvas { display: block; width: 100%; border-radius: 10px; background: #0e0e1e; }
-.voice-dot { display: inline-block; width: 14px; height: 4px; border-radius: 2px; }
-.voice-help { font-size: 0.78rem; opacity: 0.75; margin: 6px 2px 0; }
+.voice-graph-box { position: relative; height: 130px; border-radius: 14px; background: #fff; border: 1px solid #1e3a5f1a; overflow: hidden; }
+.voice-graph canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.voice-axis { position: absolute; left: 8px; font-size: 0.7rem; color: #1e3a5f88; pointer-events: none; }
+.voice-axis.top { top: 4px; }
+.voice-axis.mid { top: 50%; transform: translateY(-120%); }
+.voice-axis.bottom { bottom: 4px; }
+.voice-trend { position: absolute; right: 8px; top: 4px; font-size: 0.8rem; font-weight: 600; color: #1e3a5f; background: #ffffffcc; padding: 1px 8px; border-radius: 999px; }
+.voice-graph figcaption { font-size: 0.78rem; opacity: 0.8; margin: 6px 2px 0; }
+.speed-select { font: inherit; font-size: 0.85rem; padding: 6px 8px; border-radius: 10px; border: 1px solid #ccc; background: #fff; }

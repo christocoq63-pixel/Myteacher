@@ -1,18 +1,15 @@
-// Graphique de la voix en temps réel, pour travailler la prononciation.
+// « Mélodie de ma voix » : une seule ligne simple, en direct, pour l'élève.
 //
-// - Fond : spectrogramme (0–4 kHz). Chaque son a sa « signature » de fréquences :
-//   les voyelles forment des bandes horizontales (formants), « s » / « ch » des
-//   zones claires en haut, les silences restent noirs.
-// - Ligne : la mélodie de la voix (hauteur, 70–400 Hz). Elle montre l'intonation :
-//   une question qui monte, une phrase affirmative qui descend.
-// Le prof est affiché au-dessus de l'élève : on regarde sa forme, puis on l'imite.
+// La ligne monte quand la voix devient plus aiguë (une question), descend en fin
+// de phrase. Le milieu du graphique = la hauteur habituelle de l'élève, calculée
+// en continu : le graphique s'adapte à chaque voix, grave ou aiguë.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-const MAX_HZ = 4000; // au-delà, peu utile pour la parole
+const WINDOW_S = 6; // secondes visibles
+const RANGE_ST = 9; // demi-tons affichés au-dessus et en dessous de la voix habituelle
 const PITCH_MIN = 70;
-const PITCH_MAX = 400;
-const PX_PER_SEC = 110; // vitesse de défilement (≈ 4–5 s visibles)
+const PITCH_MAX = 450;
 
 let sharedCtx: AudioContext | null = null;
 function audioContext(): AudioContext {
@@ -21,160 +18,192 @@ function audioContext(): AudioContext {
   return sharedCtx;
 }
 
-/** Hauteur fondamentale par autocorrélation (assez précis pour la voix parlée). */
+/** Hauteur de la voix par autocorrélation ; null si silence ou son non voisé (s, f, ch…). */
 function detectPitch(buf: Float32Array, sampleRate: number): number | null {
   let rms = 0;
   for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
   rms = Math.sqrt(rms / buf.length);
-  if (rms < 0.01) return null; // silence
+  if (rms < 0.01) return null;
   const minLag = Math.floor(sampleRate / PITCH_MAX);
-  const maxLag = Math.min(Math.floor(sampleRate / PITCH_MIN), buf.length >> 1);
-  const n = buf.length - maxLag;
+  const maxLag = Math.min(Math.floor(sampleRate / PITCH_MIN), (buf.length >> 1) - 1);
+  const n = buf.length - maxLag - 1;
   let energy = 0;
   for (let i = 0; i < n; i++) energy += buf[i] * buf[i];
-  let best = -1;
   const corr = new Float32Array(maxLag + 2);
+  let best = -1;
   for (let lag = minLag - 1; lag <= maxLag + 1; lag++) {
     let c = 0;
     for (let i = 0; i < n; i++) c += buf[i] * buf[i + lag];
     corr[lag] = c;
     if (lag >= minLag && lag <= maxLag && c > best) best = c;
   }
-  // Premier pic local proche du maximum : évite de prendre 2 ou 3 périodes
-  // (erreur d'octave qui ferait sauter la courbe vers le grave).
-  let bestLag = 0;
+  // Premier pic proche du maximum : évite les erreurs d'octave.
   for (let lag = minLag; lag <= maxLag; lag++) {
     if (corr[lag] >= 0.9 * best && corr[lag] >= corr[lag - 1] && corr[lag] >= corr[lag + 1]) {
-      bestLag = lag;
-      best = corr[lag];
-      break;
+      if (corr[lag] / energy < 0.5) return null; // pas assez régulier : bruit ou consonne
+      const a = corr[lag - 1];
+      const b = corr[lag];
+      const c = corr[lag + 1];
+      const d = a - 2 * b + c;
+      return sampleRate / (lag + (d ? (a - c) / (2 * d) : 0));
     }
   }
-  if (bestLag === 0 || best / energy < 0.5) return null; // pas assez périodique (consonne, bruit)
-  // Interpolation parabolique autour du pic pour plus de précision.
-  const a = corr[bestLag - 1] ?? best;
-  const b = best;
-  const c = corr[bestLag + 1] ?? best;
-  const shift = (a - c) / (2 * (a - 2 * b + c) || 1);
-  return sampleRate / (bestLag + (Number.isFinite(shift) ? shift : 0));
+  return null;
 }
 
-// Palette « magma » simplifiée : noir → violet → orange → jaune.
-const PALETTE = (() => {
-  const stops = [
-    [0, [14, 14, 30]],
-    [0.35, [90, 24, 120]],
-    [0.65, [222, 84, 70]],
-    [0.85, [250, 170, 60]],
-    [1, [252, 245, 180]],
-  ] as const;
-  const out: string[] = [];
-  for (let i = 0; i < 256; i++) {
-    const t = i / 255;
-    let k = 0;
-    while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
-    const [t0, c0] = stops[k];
-    const [t1, c1] = stops[k + 1];
-    const f = (t - t0) / (t1 - t0);
-    out.push(`rgb(${c0.map((v, j) => Math.round(v + (c1[j] - v) * f)).join(',')})`);
-  }
-  return out;
-})();
+const semitones = (hz: number) => 12 * Math.log2(hz / 100);
 
-type Props = { track?: MediaStreamTrack; label: string; lineColor: string; height?: number };
+type Point = { t: number; st: number | null };
+type Trend = 'up' | 'down' | 'flat' | null;
 
-export function VoiceGraph({ track, label, lineColor, height = 110 }: Props) {
+export function VoiceGraph({ track }: { track?: MediaStreamTrack }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [trend, setTrend] = useState<Trend>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const g = canvas.getContext('2d');
-    if (!g) return;
-    const dpr = window.devicePixelRatio || 1;
-    const resize = () => {
-      canvas.width = Math.round(canvas.clientWidth * dpr);
-      canvas.height = Math.round(canvas.clientHeight * dpr);
-      g.fillStyle = PALETTE[0];
-      g.fillRect(0, 0, canvas.width, canvas.height);
-    };
-    resize();
-    const ro = new ResizeObserver(resize);
-    ro.observe(canvas);
-    if (!track) return () => ro.disconnect();
+    const g = canvas?.getContext('2d');
+    if (!canvas || !g || !track) return;
 
     const ctx = audioContext();
     const source = ctx.createMediaStreamSource(new MediaStream([track]));
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;
-    analyser.smoothingTimeConstant = 0;
-    analyser.minDecibels = -95;
-    analyser.maxDecibels = -25;
-    source.connect(analyser); // pas relié aux haut-parleurs : on mesure seulement
-    const freq = new Uint8Array(analyser.frequencyBinCount);
+    source.connect(analyser); // mesure seulement : rien n'est envoyé aux haut-parleurs
     const wave = new Float32Array(analyser.fftSize);
-    const binHz = ctx.sampleRate / analyser.fftSize;
-    const maxBin = Math.min(freq.length, Math.ceil(MAX_HZ / binHz));
-    let lastY: number | null = null;
-    let lastT = performance.now();
-    let carry = 0;
+
+    const points: Point[] = [];
+    const voiced: number[] = []; // dernières hauteurs, pour trouver la voix habituelle
+    let smooth: number | null = null;
+    let run = 0; // mesures voisées consécutives
     let raf = 0;
+    let lastTrend: Trend = null;
 
     const draw = () => {
       raf = requestAnimationFrame(draw);
-      const w = canvas.width;
-      const h = canvas.height;
-      // Défilement réglé sur le temps réel, pas sur le nombre d'images par seconde.
-      const now = performance.now();
-      carry += ((now - lastT) / 1000) * PX_PER_SEC * dpr;
-      lastT = now;
-      const step = Math.min(Math.floor(carry), 40 * dpr);
-      if (step < 1) return;
-      carry -= step;
-      // Décale l'image vers la gauche, puis dessine la nouvelle colonne à droite.
-      g.drawImage(canvas, step, 0, w - step, h, 0, 0, w - step, h);
-      analyser.getByteFrequencyData(freq);
-      const rowH = h / maxBin;
-      for (let b = 0; b < maxBin; b++) {
-        g.fillStyle = PALETTE[freq[b]];
-        g.fillRect(w - step, h - (b + 1) * rowH, step, rowH + 1);
-      }
+      const now = performance.now() / 1000;
       analyser.getFloatTimeDomainData(wave);
-      const pitch = detectPitch(wave, ctx.sampleRate);
-      if (pitch) {
-        // Échelle logarithmique : une même montée d'intonation a la même pente, voix grave ou aiguë.
-        const t = Math.log(pitch / PITCH_MIN) / Math.log(PITCH_MAX / PITCH_MIN);
-        const y = h - Math.max(0, Math.min(1, t)) * h;
-        g.strokeStyle = lineColor;
-        g.lineWidth = 3 * dpr;
-        g.lineCap = 'round';
-        // On ne relie pas deux points trop éloignés (début de mot, mesure ratée).
-        if (lastY !== null && Math.abs(y - lastY) > h * 0.2) lastY = null;
-        g.beginPath();
-        g.moveTo(lastY === null ? w - step : w - 2 * step, lastY ?? y);
-        g.lineTo(w - step / 2, y);
-        g.stroke();
-        lastY = y;
+      const hz = detectPitch(wave, ctx.sampleRate);
+      if (hz) {
+        const st = semitones(hz);
+        if (smooth === null || Math.abs(st - smooth) > 5) {
+          smooth = st; // début de son ou saut : on repart de zéro
+          run = 1;
+        } else {
+          smooth = smooth * 0.6 + st * 0.4; // lissage
+          run++;
+        }
+        voiced.push(st);
+        if (voiced.length > 400) voiced.shift();
       } else {
-        lastY = null;
+        smooth = null;
+        run = 0;
+      }
+      // Les premières mesures d'un son sont peu fiables : on attend qu'il soit stable.
+      points.push({ t: now, st: run >= 4 ? smooth : null });
+      while (points.length && points[0].t < now - WINDOW_S) points.shift();
+
+      // Milieu = hauteur médiane de la voix de l'élève.
+      const sorted = [...voiced].sort((x, y) => x - y);
+      const center = sorted.length >= 15 ? sorted[sorted.length >> 1] : semitones(150);
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.round(canvas.clientWidth * dpr);
+      const h = Math.round(canvas.clientHeight * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      const pad = 10 * dpr;
+      const yOf = (st: number) => {
+        const t = Math.max(-1, Math.min(1, (st - center) / RANGE_ST));
+        return h / 2 - t * (h / 2 - pad);
+      };
+      const xOf = (t: number) => w - ((now - t) / WINDOW_S) * w;
+
+      g.clearRect(0, 0, w, h);
+      // Ligne du milieu = ta voix habituelle.
+      g.strokeStyle = '#1e3a5f22';
+      g.lineWidth = 1 * dpr;
+      g.setLineDash([6 * dpr, 6 * dpr]);
+      g.beginPath();
+      g.moveTo(0, h / 2);
+      g.lineTo(w, h / 2);
+      g.stroke();
+      g.setLineDash([]);
+
+      // La mélodie.
+      g.strokeStyle = '#e8735a';
+      g.lineWidth = 5 * dpr;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+      g.beginPath();
+      let drawing = false;
+      for (const p of points) {
+        if (p.st === null) {
+          drawing = false;
+          continue;
+        }
+        const x = xOf(p.t);
+        const y = yOf(p.st);
+        if (drawing) g.lineTo(x, y);
+        else g.moveTo(x, y);
+        drawing = true;
+      }
+      g.stroke();
+
+      // Point « maintenant ».
+      const last = points[points.length - 1];
+      if (last?.st != null) {
+        g.fillStyle = '#e8735a';
+        g.beginPath();
+        g.arc(w - 4 * dpr, yOf(last.st), 7 * dpr, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Tendance de la dernière demi-seconde : la voix monte, descend ou reste plate.
+      const recent = points.filter((p): p is { t: number; st: number } => p.st !== null && p.t > now - 0.5);
+      let next: Trend = null;
+      if (recent.length > 8) {
+        const delta = recent[recent.length - 1].st - recent[0].st;
+        next = delta > 1.5 ? 'up' : delta < -1.5 ? 'down' : 'flat';
+      }
+      if (next !== lastTrend) {
+        lastTrend = next;
+        setTrend(next);
       }
     };
     raf = requestAnimationFrame(draw);
 
     return () => {
       cancelAnimationFrame(raf);
-      ro.disconnect();
       source.disconnect();
     };
-  }, [track, lineColor]);
+  }, [track]);
 
   return (
     <figure className="voice-graph">
+      <div className="voice-graph-box">
+        <span className="voice-axis top">plus aigu ↑</span>
+        <span className="voice-axis mid">ta voix normale</span>
+        <span className="voice-axis bottom">plus grave ↓</span>
+        <canvas ref={canvasRef} aria-label="Mélodie de ma voix en direct" />
+        <span className="voice-trend" aria-live="polite">
+          {!track
+            ? 'Micro coupé'
+            : trend === 'up'
+              ? '↗ ta voix monte'
+              : trend === 'down'
+                ? '↘ ta voix descend'
+                : trend === 'flat'
+                  ? '→ voix plate'
+                  : 'Parle…'}
+        </span>
+      </div>
       <figcaption>
-        <span className="voice-dot" style={{ background: lineColor }} /> {label}
-        {!track && <small> — en attente du son…</small>}
+        Ta voix doit <b>monter</b> à la fin d’une question et <b>descendre</b> à la fin d’une phrase. Une ligne toute plate = voix
+        monotone : imite la musique de la phrase du prof.
       </figcaption>
-      <canvas ref={canvasRef} style={{ height }} aria-label={`Graphique de la voix : ${label}`} />
     </figure>
   );
 }

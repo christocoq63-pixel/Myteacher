@@ -13,7 +13,7 @@ import {
 import { CATEGORY_LABELS } from './categories';
 import { LocalAudioTrack, RemoteAudioTrack, Room, RoomEvent } from 'livekit-client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Choice } from './choices';
+import { SPEEDS, speedLabel, type Choice } from './choices';
 import { authHeaders } from './auth';
 import { teacherById } from './catalog';
 import { TeacherAvatar3D } from './TeacherAvatar3D';
@@ -21,7 +21,7 @@ import { TeacherFace } from './TeacherFace';
 import { scenarioById } from './scenarios';
 import { VoiceGraph } from './VoiceGraph';
 
-type Props = { choice: Choice; scenario?: string; onEnd: () => void };
+type Props = { choice: Choice; scenario?: string; onSpeed?: (speed: string) => void; onEnd: () => void };
 
 const STATE_LABEL: Record<string, string> = {
   disconnected: 'Déconnecté',
@@ -35,7 +35,9 @@ const STATE_LABEL: Record<string, string> = {
   failed: 'Erreur',
 };
 
-export function SessionScreen({ choice, scenario = '', onEnd }: Props) {
+export function SessionScreen({ choice: current, scenario = '', onSpeed, onEnd }: Props) {
+  // Réglages figés au début du cours : changer la vitesse ne doit pas relancer la connexion.
+  const [choice] = useState(current);
   const room = useMemo(() => new Room({ adaptiveStream: true, dynacast: true }), []);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
@@ -90,7 +92,7 @@ export function SessionScreen({ choice, scenario = '', onEnd }: Props) {
                 cliquez sur le bouton micro.
               </div>
             )}
-            <Classroom choice={choice} scenario={scenario} connected={connected} onEnd={onEnd} />
+            <Classroom choice={choice} speed={current.speed} onSpeed={onSpeed} scenario={scenario} connected={connected} onEnd={onEnd} />
           </>
         )}
         <RoomAudioRenderer />
@@ -100,7 +102,21 @@ export function SessionScreen({ choice, scenario = '', onEnd }: Props) {
   );
 }
 
-function Classroom({ choice, scenario, connected, onEnd }: { choice: Choice; scenario: string; connected: boolean; onEnd: () => void }) {
+function Classroom({
+  choice,
+  speed,
+  onSpeed,
+  scenario,
+  connected,
+  onEnd,
+}: {
+  choice: Choice;
+  speed: string;
+  onSpeed?: (speed: string) => void;
+  scenario: string;
+  connected: boolean;
+  onEnd: () => void;
+}) {
   const sc = scenarioById(scenario);
   const { state, audioTrack, videoTrack } = useVoiceAssistant();
   const volume = useTrackVolume(audioTrack);
@@ -135,7 +151,7 @@ function Classroom({ choice, scenario, connected, onEnd }: { choice: Choice; sce
         )}
       </div>
 
-      <VoicePanel teacherTrack={audioTrack?.publication?.track?.mediaStreamTrack} teacherName={teacherById(choice.teacher).name} />
+      <VoicePanel />
       <Transcript />
       <CorrectionsPanel />
 
@@ -148,6 +164,23 @@ function Classroom({ choice, scenario, connected, onEnd }: { choice: Choice; sce
           {isMicrophoneEnabled ? '🎙️ Micro ouvert' : '🔇 Micro coupé'}
         </button>
         <MicSelect />
+        <select
+          className="speed-select"
+          aria-label="Vitesse de la voix du prof"
+          value={speed}
+          onChange={(e) => {
+            const v = e.target.value;
+            onSpeed?.(v);
+            // Le prof applique la nouvelle vitesse dès sa phrase suivante.
+            void localParticipant.sendText(v, { topic: 'prof.speed' }).catch(() => undefined);
+          }}
+        >
+          {SPEEDS.map((v) => (
+            <option key={v} value={v}>
+              Vitesse : {speedLabel(v)}
+            </option>
+          ))}
+        </select>
       </footer>
 
       <MetricsPanel />
@@ -191,8 +224,8 @@ function CorrectionsPanel() {
 }
 
 // Barre de niveau : bouge quand l'élève parle (vérifie que le micro capte).
-// Graphiques de prononciation : la voix du prof au-dessus, la mienne en dessous.
-function VoicePanel({ teacherTrack, teacherName }: { teacherTrack?: MediaStreamTrack; teacherName: string }) {
+// Graphique de prononciation : la mélodie de MA voix, en direct.
+function VoicePanel() {
   const [open, setOpen] = useState(() => localStorage.getItem('pref:voiceGraph') === '1');
   const { microphoneTrack } = useLocalParticipant();
   const toggle = () => {
@@ -202,18 +235,9 @@ function VoicePanel({ teacherTrack, teacherName }: { teacherTrack?: MediaStreamT
   return (
     <section className="voice-panel">
       <button className="ghost voice-toggle" onClick={toggle} aria-expanded={open}>
-        {open ? '📈 Masquer le graphique de prononciation' : '📈 Voir le graphique de prononciation'}
+        {open ? '📈 Masquer la mélodie de ma voix' : '📈 Voir la mélodie de ma voix'}
       </button>
-      {open && (
-        <>
-          <VoiceGraph track={teacherTrack} label={teacherName} lineColor="#7fd3ff" />
-          <VoiceGraph track={microphoneTrack?.track?.mediaStreamTrack} label="Moi" lineColor="#7dffa8" />
-          <p className="voice-help">
-            Le fond montre les fréquences de chaque son (grave en bas, aigu en haut) : compare tes voyelles et tes « s » avec
-            ceux du prof. La ligne montre la mélodie de la phrase : essaie de faire monter et descendre ta voix comme lui.
-          </p>
-        </>
-      )}
+      {open && <VoiceGraph track={microphoneTrack?.track?.mediaStreamTrack} />}
     </section>
   );
 }
