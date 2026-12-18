@@ -21,7 +21,15 @@ import { TeacherFace } from './TeacherFace';
 import { scenarioById } from './scenarios';
 import { VoiceGraph } from './VoiceGraph';
 
-type Props = { choice: Choice; scenario?: string; onSpeed?: (speed: string) => void; onEnd: () => void };
+export type Reading = { title: string; text: string };
+
+type Props = {
+  choice: Choice;
+  scenario?: string;
+  reading?: Reading | null; // texte lu dans « Lecture » dont l'élève veut discuter
+  onSpeed?: (speed: string) => void;
+  onEnd: () => void;
+};
 
 const STATE_LABEL: Record<string, string> = {
   disconnected: 'Déconnecté',
@@ -35,7 +43,7 @@ const STATE_LABEL: Record<string, string> = {
   failed: 'Erreur',
 };
 
-export function SessionScreen({ choice: current, scenario = '', onSpeed, onEnd }: Props) {
+export function SessionScreen({ choice: current, scenario = '', reading = null, onSpeed, onEnd }: Props) {
   // Réglages figés au début du cours : changer la vitesse ne doit pas relancer la connexion.
   const [choice] = useState(current);
   const room = useMemo(() => new Room({ adaptiveStream: true, dynacast: true }), []);
@@ -50,7 +58,7 @@ export function SessionScreen({ choice: current, scenario = '', onSpeed, onEnd }
         const res = await fetch('/api/token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-          body: JSON.stringify({ ...choice, scenario }),
+          body: JSON.stringify({ ...choice, scenario, reading }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -74,7 +82,7 @@ export function SessionScreen({ choice: current, scenario = '', onSpeed, onEnd }
       room.off(RoomEvent.Disconnected, onDisconnected);
       room.disconnect();
     };
-  }, [room, choice, scenario]);
+  }, [room, choice, scenario, reading]);
 
   return (
     <RoomContext.Provider value={room}>
@@ -92,7 +100,7 @@ export function SessionScreen({ choice: current, scenario = '', onSpeed, onEnd }
                 cliquez sur le bouton micro.
               </div>
             )}
-            <Classroom choice={choice} speed={current.speed} onSpeed={onSpeed} scenario={scenario} connected={connected} onEnd={onEnd} />
+            <Classroom choice={choice} speed={current.speed} onSpeed={onSpeed} scenario={scenario} reading={reading} connected={connected} onEnd={onEnd} />
           </>
         )}
         <RoomAudioRenderer />
@@ -107,6 +115,7 @@ function Classroom({
   speed,
   onSpeed,
   scenario,
+  reading,
   connected,
   onEnd,
 }: {
@@ -114,6 +123,7 @@ function Classroom({
   speed: string;
   onSpeed?: (speed: string) => void;
   scenario: string;
+  reading: Reading | null;
   connected: boolean;
   onEnd: () => void;
 }) {
@@ -133,6 +143,11 @@ function Classroom({
       {sc && (
         <p className="scenario-banner">
           {sc.emoji} <b>{sc.title}</b> — tu es {sc.user_role_fr}. Dis « stop » pour avoir le retour du prof.
+        </p>
+      )}
+      {reading && (
+        <p className="scenario-banner" dir="auto">
+          📖 On parle du texte <b>{reading.title}</b>
         </p>
       )}
 

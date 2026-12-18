@@ -34,7 +34,22 @@ export type SessionChoice = {
   accent: string;
   speed: string;
   scenario: string; // '' = conversation libre
+  reading: Reading | null; // texte lu dans « Lecture », dont l'élève veut discuter
 };
+
+export type Reading = { title: string; text: string };
+
+/** Le texte n'est qu'un support de discussion : taille bornée, caractères de contrôle retirés. */
+function sanitizeReading(input: unknown): Reading | null {
+  if (!input || typeof input !== 'object') return null;
+  const r = input as Record<string, unknown>;
+  const clean = (v: unknown, max: number) =>
+    // eslint-disable-next-line no-control-regex -- on retire justement les caractères de contrôle
+    typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, '').trim().slice(0, max) : '';
+  const title = clean(r.title, 150);
+  const text = clean(r.text, 2400);
+  return title && text ? { title, text } : null;
+}
 
 const TEACHER_IDS = catalog.teachers.map((t) => t.id);
 const SCENARIO_IDS = scenarioCatalog.scenarios.map((s) => s.id);
@@ -61,6 +76,7 @@ export function sanitizeChoice(input: unknown): SessionChoice {
     teacher: typeof raw.teacher === 'string' && TEACHER_IDS.includes(raw.teacher) ? raw.teacher : TEACHER_IDS[0],
     accent: typeof raw.accent === 'string' && accents.includes(raw.accent) ? raw.accent : (accents[0] ?? ''),
     scenario: typeof raw.scenario === 'string' && SCENARIO_IDS.includes(raw.scenario) ? raw.scenario : '',
+    reading: sanitizeReading(raw.reading),
   };
 }
 

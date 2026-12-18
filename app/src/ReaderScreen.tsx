@@ -60,9 +60,27 @@ function ClickableText({ text, onWord }: { text: string; onWord: (word: string, 
   );
 }
 
-type Props = { lang: string; accent: string; langLabel: string; level: string; native: string; onBack: () => void };
+type Props = {
+  lang: string;
+  accent: string;
+  langLabel: string;
+  level: string;
+  native: string;
+  teacherName: string;
+  canTalk: boolean; // faux si l'essai ou l'abonnement ne permet plus de cours
+  onDiscuss: (reading: { title: string; text: string }) => void;
+  onBack: () => void;
+};
 
-export function ReaderScreen({ lang, accent, langLabel, level, native, onBack }: Props) {
+// Le texte envoyé au prof est borné : on coupe à la fin d'une phrase.
+function excerpt(text: string, max = 2400): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('.\n'), cut.lastIndexOf('。'));
+  return end > max / 2 ? cut.slice(0, end + 1) : cut;
+}
+
+export function ReaderScreen({ lang, accent, langLabel, level, native, teacherName, canTalk, onDiscuss, onBack }: Props) {
   const [tab, setTab] = useState<'read' | 'lexicon'>('read');
   const [article, setArticle] = useState<Article | null>(null);
   const [simple, setSimple] = useState<string | null>(null);
@@ -203,6 +221,12 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, onBack }:
                 <a href={article.url} target="_blank" rel="noreferrer">« {article.title} », Wikipédia</a> — licence{' '}
                 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
               </p>
+              <div className="discuss">
+                <p>Tu as fini ? Parle de ce texte avec ton prof : questions sur le texte, ton avis, et les mots du texte à réutiliser.</p>
+                <button className="start" disabled={!canTalk || !text} onClick={() => text && onDiscuss({ title: article.title, text: excerpt(text) })}>
+                  💬 Discuter de ce texte avec {teacherName}
+                </button>
+              </div>
               {lastTopic && <button className="secondary" onClick={() => void load({ topic: lastTopic })} disabled={Boolean(loading)}>Un autre texte sur ce sujet</button>}
             </article>
           )}

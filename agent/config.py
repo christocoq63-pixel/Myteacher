@@ -108,6 +108,8 @@ class SessionConfig:
     accent: str = ""  # vide → premier accent de la langue
     speed: float = 1.0  # vitesse de la voix du prof
     scenario: str = ""  # vide → conversation libre ; sinon id de shared/scenarios.json
+    reading_title: str = ""  # texte lu dans « Lecture » dont l'élève veut discuter
+    reading_text: str = ""
     # Posés par le serveur de jetons (jamais par le client) :
     user_id: str | None = None  # élève Supabase
     max_seconds: int = 0  # durée max du cours (minutes restantes) ; 0 = pas de limite
@@ -163,6 +165,12 @@ class SessionConfig:
             cfg.speed = speed
         if data.get("scenario") in SCENARIOS:
             cfg.scenario = data["scenario"]
+        reading = data.get("reading")
+        if isinstance(reading, dict):
+            title, text = reading.get("title"), reading.get("text")
+            if isinstance(title, str) and isinstance(text, str) and title.strip() and text.strip():
+                cfg.reading_title = title.strip()[:150]
+                cfg.reading_text = text.strip()[:2400]
         uid = data.get("user_id")
         if isinstance(uid, str) and _UUID.fullmatch(uid):
             cfg.user_id = uid

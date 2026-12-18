@@ -1,13 +1,13 @@
 import type { Session } from '@supabase/supabase-js';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { fetchUsage, loadSettings, saveSettings, signOut, useSession, type Usage } from './auth';
-import { TEACHERS, accentsFor, validAccent } from './catalog';
+import { TEACHERS, accentsFor, teacherById, validAccent } from './catalog';
 import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
 import { LoginScreen } from './LoginScreen';
 import { ExercisesScreen } from './ExercisesScreen';
 import { ReaderScreen } from './ReaderScreen';
 import { ScenariosScreen } from './ScenariosScreen';
-import { SessionScreen } from './SessionScreen';
+import { SessionScreen, type Reading } from './SessionScreen';
 import { TeacherPortrait } from './TeacherPortrait';
 
 const STORAGE_KEY = 'prototype:choice';
@@ -44,6 +44,7 @@ function Home({ session }: { session: Session }) {
   const [inReader, setInReader] = useState(false);
   const [inScenarios, setInScenarios] = useState(false);
   const [scenario, setScenario] = useState(''); // '' = conversation libre
+  const [reading, setReading] = useState<Reading | null>(null); // texte dont on discute
   const [usage, setUsage] = useState<Usage | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const saveTimer = useRef<number | undefined>(undefined);
@@ -78,10 +79,12 @@ function Home({ session }: { session: Session }) {
       <SessionScreen
         choice={choice}
         scenario={scenario}
+        reading={reading}
         onSpeed={(v) => update('speed', v)}
         onEnd={() => {
           setInSession(false);
           setScenario('');
+          setReading(null); // retour à la lecture si on en venait
           window.setTimeout(refreshUsage, 1500); // le prof enregistre la séance en partant
         }}
       />
@@ -112,6 +115,12 @@ function Home({ session }: { session: Session }) {
         langLabel={langLabel}
         level={choice.level}
         native={choice.native}
+        teacherName={teacherById(choice.teacher).name}
+        canTalk={!blocked}
+        onDiscuss={(r) => {
+          setReading(r);
+          setInSession(true);
+        }}
         onBack={() => setInReader(false)}
       />
     );
