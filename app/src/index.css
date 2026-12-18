@@ -83,7 +83,7 @@ button { font: inherit; cursor: pointer; }
 .metrics.net-bad { border: 1px solid #e8b45a; background: #fff4e0; }
 
 /* Corrections pendant le cours */
-.corrections { background: #fff; border-radius: 14px; padding: 10px 14px; margin: 10px 0; max-height: 220px; overflow-y: auto; }
+.corrections { flex-shrink: 0; background: #fff; border-radius: 14px; padding: 10px 14px; margin: 0; max-height: 24dvh; overflow-y: auto; border: 1px solid #f3c9bd; }
 .corrections h3 { margin: 0 0 6px; font-size: 0.95rem; color: #1e3a5f; }
 .corrections ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .corrections li { border-left: 3px solid #e8735a; padding-left: 8px; }

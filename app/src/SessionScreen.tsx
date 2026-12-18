@@ -170,10 +170,12 @@ function Classroom({
       <div className="session-scroll">
         <VoicePanel />
         <Transcript />
-        <CorrectionsPanel />
         <MetricsPanel />
         <NetworkPanel track={audioTrack?.publication?.track} />
       </div>
+
+      {/* Hors de la zone défilante : la dernière correction reste toujours visible. */}
+      <CorrectionsPanel />
 
       <footer className="controls">
         <MicLevel />
