@@ -151,9 +151,14 @@ function Classroom({
         )}
       </div>
 
-      <VoicePanel />
-      <Transcript />
-      <CorrectionsPanel />
+      {/* Zone défilante : l'avatar reste en haut, les boutons restent en bas. */}
+      <div className="session-scroll">
+        <VoicePanel />
+        <Transcript />
+        <CorrectionsPanel />
+        <MetricsPanel />
+        <NetworkPanel track={audioTrack?.publication?.track} />
+      </div>
 
       <footer className="controls">
         <MicLevel />
@@ -182,9 +187,6 @@ function Classroom({
           ))}
         </select>
       </footer>
-
-      <MetricsPanel />
-      <NetworkPanel track={audioTrack?.publication?.track} />
     </>
   );
 }
