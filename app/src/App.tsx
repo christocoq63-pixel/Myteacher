@@ -1,6 +1,8 @@
 import type { Session } from '@supabase/supabase-js';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { fetchUsage, loadSettings, saveSettings, signOut, useSession, type Usage } from './auth';
+import { authHeaders, fetchUsage, loadSettings, saveSettings, signOut, useSession, type Usage } from './auth';
+import { AdminScreen } from './AdminScreen';
+import { MemoryScreen } from './MemoryScreen';
 import { TEACHERS, accentsFor, teacherById, validAccent } from './catalog';
 import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
 import { LoginScreen } from './LoginScreen';
@@ -42,6 +44,9 @@ function Home({ session }: { session: Session }) {
   const [inSession, setInSession] = useState(false);
   const [inExercises, setInExercises] = useState(false);
   const [inReader, setInReader] = useState(false);
+  const [inMemory, setInMemory] = useState(false);
+  const [inAdmin, setInAdmin] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [inScenarios, setInScenarios] = useState(false);
   const [scenario, setScenario] = useState(''); // '' = conversation libre
   const [reading, setReading] = useState<Reading | null>(null); // texte dont on discute
@@ -65,6 +70,18 @@ function Home({ session }: { session: Session }) {
       .catch((e) => setBlocked(e instanceof Error ? e.message : String(e)));
   }, []);
   useEffect(refreshUsage, [refreshUsage]);
+
+  // Le bouton d'administration n'apparaît que pour les comptes administrateurs.
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await fetch('/api/admin/me', { headers: await authHeaders() });
+        if (res.ok) setIsAdmin(Boolean((await res.json()).admin));
+      } catch {
+        // pas d'administration
+      }
+    })();
+  }, [userId]);
 
   const update = (key: keyof Choice, value: string) => {
     const next = normalize({ ...choice, [key]: value }); // nouvelle langue → accent valide
@@ -128,6 +145,8 @@ function Home({ session }: { session: Session }) {
       />
     );
   }
+  if (inMemory) return <MemoryScreen onBack={() => setInMemory(false)} />;
+  if (inAdmin) return <AdminScreen onBack={() => setInAdmin(false)} />;
   if (inExercises) {
     return (
       <ExercisesScreen
@@ -223,6 +242,14 @@ function Home({ session }: { session: Session }) {
       {choice.lang !== 'mfe' && (
         <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInReader(true)}>
           📖 Lire de vrais textes en {langLabel.toLowerCase()}
+        </button>
+      )}
+      <button className="secondary" onClick={() => setInMemory(true)}>
+        🧠 Ce que mes profs savent de moi
+      </button>
+      {isAdmin && (
+        <button className="secondary" onClick={() => setInAdmin(true)}>
+          ⚙️ Administration : skills des profs
         </button>
       )}
     </main>

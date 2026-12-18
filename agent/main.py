@@ -29,6 +29,7 @@ from livekit.plugins.azure.tts import ProsodyConfig as AzureProsody
 from datetime import datetime, timezone
 
 from accounts import record_lesson
+from memory import load_context, update_memory
 from config import LANGUAGES, LLMS, MAX_ENDPOINTING_DELAY, SessionConfig, env, parse_speed
 from corrections import PRICE_IN, PRICE_OUT, Corrector, record_errors
 from costs import CostTracker
@@ -118,7 +119,12 @@ server = AgentServer(setup_fnc=prewarm)
 @server.rtc_session(agent_name="prof")
 async def entrypoint(ctx: JobContext) -> None:
     cfg = SessionConfig.from_metadata(ctx.job.metadata)
-    log.info("Nouvelle session : %s", cfg)
+    # Carnet du prof sur cet élève + consignes de l'administrateur (avant le prompt).
+    cfg.memory, cfg.skills = await load_context(cfg)
+    log.info(
+        "Nouvelle session : %s %s/%s — mémoire : %s cours, %s skill(s)",
+        cfg.teacher, cfg.lang, cfg.level, (cfg.memory or {}).get("lessons_count", 0), len(cfg.skills),
+    )
 
     tts = make_tts(cfg)
     session = AgentSession(
@@ -164,12 +170,16 @@ async def entrypoint(ctx: JobContext) -> None:
         if cfg.user_id:
             await record_errors(cfg.user_id, cfg.lang, ctx.room.name, errors)
 
+    transcript: list[tuple[str, str]] = []  # pour mettre à jour la mémoire du prof en fin de cours
+
     @session.on("conversation_item_added")
     def _on_item(ev) -> None:
         item = ev.item
         if getattr(item, "type", None) != "message":
             return
         text = item.text_content
+        if text and item.role in ("user", "assistant"):
+            transcript.append((item.role, text))
         if item.role == "assistant":
             last_teacher["text"] = text
         elif item.role == "user" and text and corrector.enabled:
@@ -188,6 +198,8 @@ async def entrypoint(ctx: JobContext) -> None:
     started_at = datetime.now(timezone.utc)
 
     async def _on_shutdown() -> None:
+        # Le prof met son carnet à jour avant de partir (compté dans le coût du cours).
+        tracker.aux_llm_usd += await update_memory(cfg, cfg.memory, transcript)
         tracker.log_summary()
         if cfg.user_id:
             snap = tracker.snapshot()

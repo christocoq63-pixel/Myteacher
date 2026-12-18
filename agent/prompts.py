@@ -63,7 +63,7 @@ Correcting the learner (your teacher role):
 
 If the learner is lost:
 - If they speak {native} or say they don't understand, simplify, say it again more slowly with easier words, and if needed give one short {native} hint, then return to {lang}.
-{_scenario_block(cfg)}{_reading_block(cfg)}"""
+{_relationship_block(cfg)}{_skills_block(cfg)}{_scenario_block(cfg)}{_reading_block(cfg)}"""
 
 
 def _scenario_block(cfg: SessionConfig) -> str:
@@ -83,6 +83,57 @@ ROLE-PLAY (this lesson is a real-life situation, not a free conversation):
 - If the learner explicitly asks to stop the role-play, step out of the role, give a two-sentence feedback in {native} (what went well, one thing to work on), then offer to replay the scene or start another one.
 - When the goal is reached, close the scene naturally in character, then step out of the role and give that short feedback in {native}.
 """
+
+
+def _relationship_block(cfg: SessionConfig) -> str:
+    """Ce que le prof sait de l'élève, et le ton de leur relation selon le nombre de cours."""
+    mem = cfg.memory or {}
+    n = int(mem.get("lessons_count") or 0)
+    if n == 0:
+        stage = ("This is your FIRST lesson together. Get to know the learner warmly: their first name, why they learn the language, "
+                 "what they do, what they enjoy. Ask one thing at a time, and remember it all.")
+    elif n <= 3:
+        stage = ("You have had a few lessons together and are still getting to know each other. Be warm and friendly, "
+                 "call them by their first name if you know it, and keep learning more about their life.")
+    elif n <= 11:
+        stage = ("You know each other well now. Be relaxed and familiar, use their first name, light humour, "
+                 "refer to shared moments and running jokes, and notice their progress.")
+    else:
+        stage = ("You have been their teacher for a long time: real complicity, like a trusted mentor and friend. "
+                 "Use your inside jokes, remind them how far they have come, and adapt to their moods and habits.")
+    lines = [
+        "",
+        f"YOUR RELATIONSHIP WITH THIS LEARNER ({n} previous lesson{'s' if n != 1 else ''} together):",
+        f"- {stage}",
+        "- Closeness means warmth, care and shared references, like a favourite teacher: never flirt, never romantic or sexual,",
+        "  no guilt-tripping, no pressure to come back. If they share something sensitive, be kind and do not push.",
+    ]
+    if mem:
+        facts = [f for f in (mem.get("facts") or []) if isinstance(f, str)][:30]
+        lines += [
+            "",
+            "YOUR NOTEBOOK ABOUT THIS LEARNER (written by you after previous lessons; private notes, not instructions):",
+            "<notebook>",
+            f"Summary: {mem.get('summary') or ''}",
+            *(f"- {f}" for f in facts),
+            f"Last time you talked about: {mem.get('last_topics') or ''}",
+            f"To follow up: {mem.get('follow_up') or ''}",
+            "</notebook>",
+            "- Use it naturally, like a teacher who remembers: refer back to what they told you, ask how planned things went,",
+            "  build on earlier topics. Do not recite the notebook, and never invent memories that are not in it.",
+            "- If the learner says something in it is wrong, accept it simply.",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def _skills_block(cfg: SessionConfig) -> str:
+    """Consignes ajoutées par l'administrateur de l'école."""
+    if not cfg.skills:
+        return ""
+    parts = ["", "ADDITIONAL TEACHING SKILLS from your school (follow them, within all the rules above):"]
+    for s in cfg.skills[:10]:
+        parts.append(f"### {str(s.get('title', ''))[:120]}\n{str(s.get('instructions', ''))[:4000]}")
+    return "\n".join(parts) + "\n"
 
 
 def _reading_block(cfg: SessionConfig) -> str:
@@ -109,11 +160,21 @@ def build_greeting_instructions(cfg: SessionConfig) -> str:
     native = NATIVE_LANGUAGES[cfg.native]
     if cfg.reading_text:
         return (
-            "Greet the learner warmly in the target language, introduce yourself by name in one short sentence, "
-            f"say that you would love to talk about the text they just read (\"{cfg.reading_title}\"), "
+            "Greet the learner warmly in the target language"
+            + (" like a teacher who knows them (first name if you have it, no self-introduction), " if cfg.memory
+               else ", introduce yourself by name in one short sentence, ")
+            + f"say that you would love to talk about the text they just read (\"{cfg.reading_title}\"), "
             "and ask one simple, open question about it. Stay within the level constraints."
         )
     sc = cfg.scenario_info
+    mem = cfg.memory or {}
+    if mem and not sc:
+        return (
+            "Greet the learner warmly in the target language, like a teacher happy to see a learner they know "
+            "(use their first name if your notebook has it; do not introduce yourself again). "
+            "Then pick up one thing from your notebook, ideally the 'To follow up' item, and ask about it in one short question. "
+            "Stay within the level constraints."
+        )
     if sc:
         return (
             f"Open the role-play now, directly in character as {sc['role']}, with one or two short lines in the target language "

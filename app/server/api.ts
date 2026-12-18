@@ -6,6 +6,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { accessEnvFrom, checkAccess } from './access.ts';
+import { adminMe, adminSkills } from './admin.ts';
 import { checkAnswer, generateExercises } from './exercises.ts';
 import { explainWord, getArticle, simplify } from './reader.ts';
 import { speak } from './speak.ts';
@@ -107,6 +108,25 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     }
   }
 
+  async function admin(req: IncomingMessage, send: Send, action: 'me' | 'skills') {
+    if (!access) return send(500, missingSupabase);
+    try {
+      if (action === 'me') {
+        if (req.method !== 'GET') return send(405, { error: 'Method not allowed' });
+        const r = await adminMe(access, req.headers.authorization);
+        return send(r.status, r.body);
+      }
+      if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
+      const body = await readJson(req);
+      if (!body) return send(400, { error: 'JSON invalide' });
+      const r = await adminSkills(access, req.headers.authorization, body);
+      return send(r.status, r.body);
+    } catch (e) {
+      console.error('admin', e);
+      return send(502, { error: 'Administration indisponible pour le moment.' });
+    }
+  }
+
   async function usage(req: IncomingMessage, send: Send) {
     if (req.method !== 'GET') return send(405, { error: 'Method not allowed' });
     if (!access) return send(500, missingSupabase);
@@ -165,6 +185,8 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     else if (path === '/api/reader/simplify') await reader(req, sender(res), 'simplify');
     else if (path === '/api/reader/word') await reader(req, sender(res), 'word');
     else if (path === '/api/reader/speak') await readAloud(req, res);
+    else if (path === '/api/admin/me') await admin(req, sender(res), 'me');
+    else if (path === '/api/admin/skills') await admin(req, sender(res), 'skills');
     else if (path === '/api/health') sender(res)(200, { ok: true });
     else return false;
     return true;

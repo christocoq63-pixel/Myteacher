@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 # ─── Catalogue des profs et des accents (partagé avec l'appli) ───────────────
@@ -110,6 +110,9 @@ class SessionConfig:
     scenario: str = ""  # vide → conversation libre ; sinon id de shared/scenarios.json
     reading_title: str = ""  # texte lu dans « Lecture » dont l'élève veut discuter
     reading_text: str = ""
+    # Chargés au début du cours (jamais envoyés par l'appli) :
+    memory: dict | None = None  # carnet du prof sur cet élève (table teacher_memory)
+    skills: list = field(default_factory=list)  # consignes de l'administrateur (table teacher_skills)
     # Posés par le serveur de jetons (jamais par le client) :
     user_id: str | None = None  # élève Supabase
     max_seconds: int = 0  # durée max du cours (minutes restantes) ; 0 = pas de limite
