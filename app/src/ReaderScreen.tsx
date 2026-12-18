@@ -1,7 +1,8 @@
 // Lecture de vrais textes (Wikipédia) par sujet, version simplifiée au niveau
 // de l'élève, mots cliquables et lexique personnel (reprise du lecteur de MonProf).
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { authHeaders, supabase } from './auth';
+import { useReadAloud } from './readAloud';
 
 const TOPICS: { id: string; label: string }[] = [
   { id: 'travel', label: '✈️ Voyage' },
@@ -35,11 +36,11 @@ const WORD_RE = /(\p{L}[\p{L}\p{M}'’-]*)/u;
 const SENTENCE_RE = /(?<=[.!?؟。])\s+/u;
 
 /** Paragraphe → phrases → mots cliquables. */
-function ClickableText({ text, onWord }: { text: string; onWord: (word: string, sentence: string) => void }) {
+function ClickableText({ paragraphs, active, onWord }: { paragraphs: string[]; active?: number; onWord: (word: string, sentence: string) => void }) {
   return (
     <>
-      {text.split(/\n\n+/).map((para, pi) => (
-        <p key={pi} dir="auto">
+      {paragraphs.map((para, pi) => (
+        <p key={pi} dir="auto" className={pi === active ? 'reading-now' : undefined}>
           {para.split(SENTENCE_RE).map((sentence, si) => (
             <Fragment key={si}>
               {sentence.split(WORD_RE).map((part, i) =>
@@ -67,6 +68,9 @@ type Props = {
   level: string;
   native: string;
   teacherName: string;
+  teacher: string;
+  tts: string;
+  speed: string;
   canTalk: boolean; // faux si l'essai ou l'abonnement ne permet plus de cours
   onDiscuss: (reading: { title: string; text: string }) => void;
   onBack: () => void;
@@ -80,7 +84,7 @@ function excerpt(text: string, max = 2400): string {
   return end > max / 2 ? cut.slice(0, end + 1) : cut;
 }
 
-export function ReaderScreen({ lang, accent, langLabel, level, native, teacherName, canTalk, onDiscuss, onBack }: Props) {
+export function ReaderScreen({ lang, accent, langLabel, level, native, teacherName, teacher, tts, speed, canTalk, onDiscuss, onBack }: Props) {
   const [tab, setTab] = useState<'read' | 'lexicon'>('read');
   const [article, setArticle] = useState<Article | null>(null);
   const [simple, setSimple] = useState<string | null>(null);
@@ -174,6 +178,9 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
   };
 
   const text = mode === 'simple' && simple ? simple : article?.text;
+  const paragraphs = useMemo(() => (text ? text.split(/\n\n+/).map((p) => p.trim()).filter(Boolean) : []), [text]);
+  const voice = useMemo(() => ({ lang, accent, teacher, tts, speed }), [lang, accent, teacher, tts, speed]);
+  const aloud = useReadAloud(voice, paragraphs);
 
   return (
     <main className="setup reader">
@@ -215,7 +222,27 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
                 <button className={mode === 'original' ? 'chip on' : 'chip'} onClick={() => setMode('original')}>Texte original</button>
                 <button className={mode === 'simple' ? 'chip on' : 'chip'} onClick={() => void showSimple()} disabled={Boolean(loading)}>Version simplifiée</button>
               </div>
-              {text && <ClickableText text={text} onWord={(w, s) => void onWord(w, s)} />}
+              <div className="read-aloud">
+                {!aloud.state ? (
+                  <button className="secondary" onClick={() => void aloud.playFrom(0)} disabled={!paragraphs.length}>
+                    🔊 Écouter le texte lu par {teacherName}
+                  </button>
+                ) : (
+                  <>
+                    {aloud.state.paused ? (
+                      <button className="secondary" onClick={aloud.resume}>▶ Reprendre</button>
+                    ) : (
+                      <button className="secondary" onClick={aloud.pause} disabled={aloud.state.loading}>⏸ Pause</button>
+                    )}
+                    <button className="secondary" onClick={aloud.stop}>⏹ Arrêter</button>
+                    <span className="muted">
+                      {aloud.state.loading ? 'Préparation de la voix…' : `Paragraphe ${aloud.state.index + 1} / ${paragraphs.length}`}
+                    </span>
+                  </>
+                )}
+                {aloud.error && <p className="warn">{aloud.error}</p>}
+              </div>
+              {text && <ClickableText paragraphs={paragraphs} active={aloud.state?.index} onWord={(w, s) => void onWord(w, s)} />}
               <p className="source">
                 {mode === 'simple' ? 'Adapté de ' : 'Source : '}
                 <a href={article.url} target="_blank" rel="noreferrer">« {article.title} », Wikipédia</a> — licence{' '}
@@ -223,7 +250,7 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
               </p>
               <div className="discuss">
                 <p>Tu as fini ? Parle de ce texte avec ton prof : questions sur le texte, ton avis, et les mots du texte à réutiliser.</p>
-                <button className="start" disabled={!canTalk || !text} onClick={() => text && onDiscuss({ title: article.title, text: excerpt(text) })}>
+                <button className="start" disabled={!canTalk || !text} onClick={() => { aloud.stop(); if (text) onDiscuss({ title: article.title, text: excerpt(text) }); }}>
                   💬 Discuter de ce texte avec {teacherName}
                 </button>
               </div>

@@ -163,3 +163,8 @@ button.secondary:disabled { opacity: 0.5; cursor: not-allowed; }
 .speed-select { font: inherit; font-size: 0.85rem; padding: 6px 8px; border-radius: 10px; border: 1px solid #ccc; background: #fff; }
 .discuss { margin-top: 16px; padding-top: 12px; border-top: 1px solid #eadfcc; }
 .discuss p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.read-aloud { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.read-aloud .muted { font-size: 0.85rem; color: var(--muted); }
+.read-aloud .warn { width: 100%; margin: 0; }
+.reader .text p.reading-now { background: #fff4d6; border-radius: 8px; box-shadow: 0 0 0 6px #fff4d6; }
+.read-aloud button.secondary { width: auto; margin: 0; padding: 8px 14px; }

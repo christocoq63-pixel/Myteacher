@@ -116,6 +116,9 @@ function Home({ session }: { session: Session }) {
         level={choice.level}
         native={choice.native}
         teacherName={teacherById(choice.teacher).name}
+        teacher={choice.teacher}
+        tts={choice.tts}
+        speed={choice.speed}
         canTalk={!blocked}
         onDiscuss={(r) => {
           setReading(r);

@@ -8,6 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { accessEnvFrom, checkAccess } from './access.ts';
 import { checkAnswer, generateExercises } from './exercises.ts';
 import { explainWord, getArticle, simplify } from './reader.ts';
+import { speak } from './speak.ts';
 import { createSessionToken, sanitizeChoice } from './token.ts';
 
 type Send = (status: number, body: unknown) => void;
@@ -81,6 +82,31 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     }
   }
 
+  // Lecture à voix haute : renvoie de l'audio MP3 (pas du JSON).
+  async function readAloud(req: IncomingMessage, res: ServerResponse) {
+    const send = sender(res);
+    if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
+    if (!access) return send(500, missingSupabase);
+    const body = await readJson(req);
+    if (!body) return send(400, { error: 'JSON invalide' });
+    try {
+      const r = await speak(
+        access,
+        { deepgram: env.DEEPGRAM_API_KEY, azureKey: env.AZURE_SPEECH_KEY, azureRegion: env.AZURE_SPEECH_REGION },
+        req.headers.authorization,
+        body,
+      );
+      if (!r.audio) return send(r.status, { error: r.error });
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Cache-Control', 'no-store');
+      res.end(r.audio);
+    } catch (e) {
+      console.error('lecture audio', e);
+      return send(502, { error: 'La voix du prof est indisponible pour le moment.' });
+    }
+  }
+
   async function usage(req: IncomingMessage, send: Send) {
     if (req.method !== 'GET') return send(405, { error: 'Method not allowed' });
     if (!access) return send(500, missingSupabase);
@@ -138,6 +164,7 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     else if (path === '/api/reader/article') await reader(req, sender(res), 'article');
     else if (path === '/api/reader/simplify') await reader(req, sender(res), 'simplify');
     else if (path === '/api/reader/word') await reader(req, sender(res), 'word');
+    else if (path === '/api/reader/speak') await readAloud(req, res);
     else if (path === '/api/health') sender(res)(200, { ok: true });
     else return false;
     return true;
