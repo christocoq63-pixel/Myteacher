@@ -32,6 +32,7 @@ CATEGORIES = (
 
 _SYSTEM = """You check what a language learner just said out loud during a spoken lesson.
 The learner is studying {lang} (level: {level}); their native language is {native}.
+The variety they are learning is {variety}.
 The text is an automatic speech transcription: ignore punctuation, capitalisation,
 filler words, hesitations, repetitions and anything that is probably a transcription glitch.
 Ignore sentences that are not in {lang}.
@@ -41,6 +42,9 @@ wrong conjugation, tense, gender/number agreement, word order, preposition, arti
 wrong or invented word, calque from the native language. Do not report style choices
 or things that are acceptable in casual speech. Judge only the language form of what
 the learner said, never its content or whether it answers the teacher's question.
+A word or phrasing typical of another variety of {lang} is not a mistake; report it only
+when the {lang} variety above clearly uses a different common word (category "vocabulary",
+correction = the word of that variety, explanation saying which variety uses which word).
 If everything is fine, return [].
 
 Answer with JSON only, no prose: a list of objects
@@ -59,6 +63,7 @@ class Corrector:
         self._client = AsyncAnthropic(api_key=key) if self.enabled else None
         self._system = _SYSTEM.format(
             lang=LANGUAGES[cfg.lang]["name"],
+            variety=cfg.accent_info["prompt"].split(" (")[0],
             level=cfg.level,
             native=NATIVE_LANGUAGES.get(cfg.native, "French"),
             categories=", ".join(CATEGORIES),

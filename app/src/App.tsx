@@ -108,6 +108,7 @@ function Home({ session }: { session: Session }) {
     return (
       <ReaderScreen
         lang={choice.lang}
+        accent={choice.accent}
         langLabel={langLabel}
         level={choice.level}
         native={choice.native}
@@ -119,6 +120,7 @@ function Home({ session }: { session: Session }) {
     return (
       <ExercisesScreen
         lang={choice.lang}
+        accent={choice.accent}
         langLabel={langLabel}
         native={choice.native}
         onBack={() => setInExercises(false)}

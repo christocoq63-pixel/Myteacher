@@ -49,7 +49,7 @@
       {
         "id": "en-US",
         "label": "Américain",
-        "prompt": "American English",
+        "prompt": "American English (American spelling such as color, center, organize, traveled; American vocabulary such as apartment, elevator, vacation, cookie, cell phone, fall, gas, sidewalk; American grammar and usage such as \"on the weekend\", \"gotten\", \"Do you have...?\")",
         "voices": {
           "female": [
             {
@@ -84,7 +84,7 @@
       {
         "id": "en-GB",
         "label": "Britannique",
-        "prompt": "British English (British spelling and vocabulary)",
+        "prompt": "British English (British spelling such as colour, centre, organise, travelled; British vocabulary such as flat, lift, holiday, biscuit, mobile, autumn, petrol, pavement, queue; British grammar and usage such as \"at the weekend\", \"have got\", \"Have you got...?\", plural verbs with collective nouns like \"the team are\")",
         "voices": {
           "female": [
             {
@@ -115,7 +115,7 @@
       {
         "id": "en-AU",
         "label": "Australien",
-        "prompt": "Australian English",
+        "prompt": "Australian English (British-based spelling such as colour, centre, organise; Australian vocabulary and everyday expressions such as arvo, brekkie, servo, ute, thongs for flip-flops, mate, heaps, \"no worries\", \"How are you going?\")",
         "voices": {
           "female": [
             {

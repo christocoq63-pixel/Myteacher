@@ -30,9 +30,9 @@ async function post<T>(url: string, body: unknown): Promise<T> {
   return data as T;
 }
 
-type Props = { lang: string; langLabel: string; native: string; onBack: () => void };
+type Props = { lang: string; accent: string; langLabel: string; native: string; onBack: () => void };
 
-export function ExercisesScreen({ lang, langLabel, native, onBack }: Props) {
+export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Props) {
   const [exercises, setExercises] = useState<Exercise[] | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +45,7 @@ export function ExercisesScreen({ lang, langLabel, native, onBack }: Props) {
 
   useEffect(() => {
     let cancelled = false;
-    post<{ exercises: Exercise[]; categories: string[] }>('/api/exercises', { lang, native })
+    post<{ exercises: Exercise[]; categories: string[] }>('/api/exercises', { lang, accent, native })
       .then((data) => {
         if (cancelled) return;
         setExercises(data.exercises);
@@ -55,7 +55,7 @@ export function ExercisesScreen({ lang, langLabel, native, onBack }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [lang, native, round]);
+  }, [lang, accent, native, round]);
 
   const done = exercises !== null && exercises.length > 0 && index >= exercises.length;
 
@@ -79,7 +79,7 @@ export function ExercisesScreen({ lang, langLabel, native, onBack }: Props) {
     if (!exercises || !answer.trim()) return;
     setChecking(true);
     try {
-      const v = await post<Verdict>('/api/exercises/check', { lang, native, exercise: exercises[index], answer });
+      const v = await post<Verdict>('/api/exercises/check', { lang, accent, native, exercise: exercises[index], answer });
       setVerdict(v);
       if (v.correct) setScore((s) => s + 1);
     } catch (e) {

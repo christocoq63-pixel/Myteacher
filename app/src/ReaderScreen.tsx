@@ -60,9 +60,9 @@ function ClickableText({ text, onWord }: { text: string; onWord: (word: string, 
   );
 }
 
-type Props = { lang: string; langLabel: string; level: string; native: string; onBack: () => void };
+type Props = { lang: string; accent: string; langLabel: string; level: string; native: string; onBack: () => void };
 
-export function ReaderScreen({ lang, langLabel, level, native, onBack }: Props) {
+export function ReaderScreen({ lang, accent, langLabel, level, native, onBack }: Props) {
   const [tab, setTab] = useState<'read' | 'lexicon'>('read');
   const [article, setArticle] = useState<Article | null>(null);
   const [simple, setSimple] = useState<string | null>(null);
@@ -100,7 +100,7 @@ export function ReaderScreen({ lang, langLabel, level, native, onBack }: Props) 
     if (simple) return;
     setLoading('Je réécris le texte à ton niveau…');
     try {
-      const r = await post<{ text: string }>('/api/reader/simplify', { lang, level, native, title: article.title, text: article.text });
+      const r = await post<{ text: string }>('/api/reader/simplify', { lang, accent, level, native, title: article.title, text: article.text });
       setSimple(r.text);
     } catch (e) {
       setError((e as Error).message);
@@ -147,7 +147,7 @@ export function ReaderScreen({ lang, langLabel, level, native, onBack }: Props) 
   const onWord = async (word: string, sentence: string) => {
     setPicked({ word, sentence, info: null });
     try {
-      const info = await post<WordInfo>('/api/reader/word', { lang, native, word, sentence });
+      const info = await post<WordInfo>('/api/reader/word', { lang, accent, native, word, sentence });
       setPicked((p) => (p && p.word === word ? { ...p, info } : p));
       void save(word, sentence, info);
     } catch (e) {

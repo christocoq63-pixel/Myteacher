@@ -11,6 +11,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { type AccessEnv, fetchUsage, verifyUser } from './access.ts';
+import { varietyRule } from './variant.ts';
 
 const MODEL = 'claude-haiku-5-5';
 // Wikimedia demande un User-Agent qui identifie l'outil (sans donnée personnelle).
@@ -130,7 +131,8 @@ export async function simplify(cfg: AccessEnv, apiKey: string, authHeader: strin
       `You adapt real texts for language learners. Rewrite the text in ${WIKI_LANGS[lang]} at CEFR level ${CEFR[level]} ` +
       `for a learner whose native language is ${NATIVE_NAMES[native]}: keep the facts and the order of ideas, ` +
       'use shorter sentences and common words for that level, keep proper nouns, drop dates and details that are not essential. ' +
-      'Keep about the same number of paragraphs, separated by a blank line. Write the result only in the target language.',
+      'Keep about the same number of paragraphs, separated by a blank line. Write the result only in the target language.' +
+      varietyRule(lang, body.accent),
     messages: [{ role: 'user', content: text }],
   });
   return { status: 200, body: { text: res.parsed_output?.text ?? '' } };
@@ -162,7 +164,9 @@ export async function explainWord(cfg: AccessEnv, apiKey: string, authHeader: st
       `You are a bilingual ${WIKI_LANGS[lang]}–${NATIVE_NAMES[native]} dictionary for a learner. ` +
       `Give: lemma (dictionary form in ${WIKI_LANGS[lang]}), translation in ${NATIVE_NAMES[native]} matching its meaning in the sentence, ` +
       `part_of_speech in ${NATIVE_NAMES[native]}, a one-sentence explanation in ${NATIVE_NAMES[native]} (meaning in this context, ` +
-      `or the grammar of this form), and a short simple example sentence in ${WIKI_LANGS[lang]}.`,
+      `or the grammar of this form), and a short simple example sentence in ${WIKI_LANGS[lang]}.` +
+      varietyRule(lang, body.accent) +
+      ' If the word belongs to another variety, say so in the explanation and give the equivalent of the learner\'s variety.',
     messages: [{ role: 'user', content: `Word: ${word}\nSentence: ${sentence}` }],
   });
   return { status: 200, body: res.parsed_output ?? { error: 'Pas d’explication pour ce mot.' } };

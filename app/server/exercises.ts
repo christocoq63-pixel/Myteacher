@@ -10,6 +10,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { type AccessEnv, fetchUsage, verifyUser } from './access.ts';
+import { varietyRule } from './variant.ts';
 
 // Haiku 5.5 : rapide et peu coûteux, suffisant pour des exercices courts.
 const MODEL = 'claude-haiku-5-5';
@@ -81,7 +82,7 @@ export async function generateExercises(
   cfg: AccessEnv,
   apiKey: string,
   authHeader: string | undefined,
-  body: { lang?: unknown; native?: unknown },
+  body: { lang?: unknown; native?: unknown; accent?: unknown },
 ): Promise<ExercisesResult> {
   const { lang, native } = names(body);
   if (!lang) return { status: 400, body: { error: 'Langue non prise en charge pour les exercices.' } };
@@ -105,7 +106,8 @@ export async function generateExercises(
     system:
       `You write short practice exercises for a ${LANG_NAMES[lang]} learner whose native language is ${NATIVE_NAMES[native]}. ` +
       `Write instructions and explanations in ${NATIVE_NAMES[native]}; sentences to practise are in ${LANG_NAMES[lang]}, ` +
-      'except for "translate" exercises whose prompt is in the native language and whose answer is in the target language.',
+      'except for "translate" exercises whose prompt is in the native language and whose answer is in the target language.' +
+      varietyRule(lang, body.accent),
     messages: [
       {
         role: 'user',
@@ -139,7 +141,7 @@ export async function checkAnswer(
   cfg: AccessEnv,
   apiKey: string,
   authHeader: string | undefined,
-  body: { lang?: unknown; native?: unknown; exercise?: unknown; answer?: unknown },
+  body: { lang?: unknown; native?: unknown; accent?: unknown; exercise?: unknown; answer?: unknown },
 ): Promise<{ status: number; body: unknown }> {
   const { lang, native } = names(body);
   const ex = Exercise.safeParse(body.exercise);
@@ -160,7 +162,9 @@ export async function checkAnswer(
     system:
       `You grade one answer of a ${LANG_NAMES[lang]} learner. Accept any answer that is correct and natural, ` +
       'even if it differs from the expected one; ignore capitalisation, punctuation and accents typed without diacritics. ' +
-      `Feedback: one short sentence in ${NATIVE_NAMES[native]}, kind and concrete (empty if correct).`,
+      `Feedback: one short sentence in ${NATIVE_NAMES[native]}, kind and concrete (empty if correct).` +
+      varietyRule(lang, body.accent) +
+      ' An answer written in another variety of the language is correct, but the feedback then gives the form of the learner\'s variety.',
     messages: [
       {
         role: 'user',
