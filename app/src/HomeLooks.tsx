@@ -67,7 +67,7 @@ function Face(p: HomeProps) {
 
 /* ── 2. Parcours du jour ── */
 function Parcours(p: HomeProps) {
-  const [tab, setTab] = useState<'today' | 'train'>('today');
+  const [tab, setTab] = useState<'today' | 'teacher'>('today');
   const [week, setWeek] = useState<Week | null>(null);
   useEffect(() => {
     void loadWeek().then(setWeek).catch(() => undefined);
@@ -76,13 +76,18 @@ function Parcours(p: HomeProps) {
   const tile = (id: string) => p.tiles.find((t) => t.id === id);
   const translator = tile('translator');
   const steps = [
-    { tile: tile('level'), title: 'Trouver ton niveau', done: false },
-    { tile: tile('vocabulary'), title: 'Apprendre quelques mots', done: week?.vocabularyToday },
+    { tile: tile('level'), title: 'Trouver mon niveau', done: false },
+    { tile: tile('vocabulary'), title: 'Vocabulaire', done: week?.vocabularyToday },
     { tile: undefined, title: 'lesson', done: week?.lessonDays.includes(today) },
-    { tile: tile('errors'), title: 'Corriger tes erreurs', done: week?.exercisesToday },
-    { tile: tile('reading'), title: 'Lire un vrai texte', done: false },
+    { tile: tile('scenarios'), title: 'Mises en situation', done: false },
+    { tile: tile('errors'), title: 'Mes erreurs', done: week?.exercisesToday },
+    { tile: tile('reading'), title: 'Lecture', done: false },
+    { tile: tile('plan'), title: 'Mon planning', done: false },
   ].filter((s) => s.title === 'lesson' || (s.tile && !(p.locked && s.tile.id === 'level')));
   if (p.locked) steps.sort((a, b) => Number(Boolean(a.tile)) - Number(Boolean(b.tile))); // l'entretien d'abord
+
+  // Ce qui est déjà dans le parcours ou dans le menu du bas n'est pas répété dans « Mon prof ».
+  const rest = p.tiles.filter((t) => t !== translator && !steps.some((s) => s.tile === t));
 
   return (
     <main className="home home-parcours">
@@ -141,14 +146,14 @@ function Parcours(p: HomeProps) {
           </>
         ) : (
           <>
-            <h2>S’entraîner</h2>
-            <Tiles tiles={p.tiles} />
+            <h2>Mon prof</h2>
             {p.teacher && (
               <section className="teacher-row">
                 <TeacherPortrait id={p.teacher.id} size={72} />
                 <div><TeacherLines {...p} teacher={p.teacher} /></div>
               </section>
             )}
+            {rest.length > 0 && <Tiles tiles={rest} />}
             <UsageLine {...p} />
           </>
         )}
@@ -156,7 +161,7 @@ function Parcours(p: HomeProps) {
 
       <nav className="tabbar" aria-label="Menu">
         <button aria-current={tab === 'today' ? 'page' : undefined} onClick={() => setTab('today')}><Icon name="home" size={24} />Aujourd’hui</button>
-        <button aria-current={tab === 'train' ? 'page' : undefined} onClick={() => setTab('train')}><Icon name="target" size={24} />S’entraîner</button>
+        <button aria-current={tab === 'teacher' ? 'page' : undefined} onClick={() => setTab('teacher')}><Icon name="chat" size={24} />Mon prof</button>
         {translator && <button disabled={translator.off} onClick={translator.onClick}><Icon name="translate" size={24} />Traducteur</button>}
         {p.plan && <button onClick={p.onPlan}><Icon name="calendar" size={24} />Planning</button>}
         <button onClick={p.onAccount}><Icon name="user" size={24} />Compte</button>
