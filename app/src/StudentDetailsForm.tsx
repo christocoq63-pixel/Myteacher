@@ -1,5 +1,6 @@
 // Formulaire de la fiche élève : à la première connexion, puis dans « Mon compte ».
 import { useState, type FormEvent, type InputHTMLAttributes } from 'react';
+import { VatSearch } from './VatSearch';
 import { countries, EMPTY_DETAILS, needsPostcode, needsVat, saveDetails, validVat, type StudentDetails } from './studentDetails';
 import { t } from './i18n';
 
@@ -62,6 +63,7 @@ export function StudentDetailsForm({ userId, email, initial, submitLabel, onSave
       <div className="wide">{field('phone', t('Téléphone'), { type: 'tel', autoComplete: 'tel', maxLength: 25, placeholder: '+33 6 12 34 56 78' })}</div>
       <div className="wide">{field('company', t('Société (facultatif)'), { autoComplete: 'organization', maxLength: 120, required: false })}</div>
       {needsVat(d) && <div className="wide">{field('vat_number', t('Numéro de TVA intracommunautaire'), { maxLength: 20, autoCapitalize: 'characters', spellCheck: false, placeholder: 'FR12345678901' })}</div>}
+      {needsVat(d) && d.country === 'FR' && <VatSearch name={d.company} onPick={(c) => setD((old) => ({ ...old, company: c.name, vat_number: c.vat }))} />}
       {error && <p className="form-error wide" role="alert">{error}</p>}
       <button className="start wide" disabled={busy}>{busy ? t('Un instant…') : submitLabel}</button>
     </form>

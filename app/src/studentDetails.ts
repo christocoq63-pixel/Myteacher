@@ -1,5 +1,5 @@
 // Fiche de l'élève (table student_details).
-import { supabase } from './auth';
+import { authHeaders, supabase } from './auth';
 import { currentUi, locale, t } from './i18n';
 
 export type StudentDetails = {
@@ -37,6 +37,18 @@ export const needsVat = (d: StudentDetails) => d.company.trim() !== '' && EU.has
 const cleanVat = (v: string) => v.toUpperCase().replace(/[\s.-]/g, '');
 // Le préfixe est celui du pays, sauf la Grèce (EL).
 export const validVat = (v: string) => /^(AT|BE|BG|CY|CZ|DE|DK|EE|EL|ES|FI|FR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK)[0-9A-Z+*]{2,12}$/.test(cleanVat(v));
+
+export type FoundCompany = { name: string; city: string; siren: string; vat: string };
+async function askCompany<T>(body: Record<string, string>): Promise<T> {
+  const res = await fetch('/api/company', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(t(data.error || 'Recherche indisponible pour le moment. Tu peux écrire le numéro toi-même.'));
+  return data as T;
+}
+/** Sociétés françaises qui portent ce nom, avec leur numéro de TVA (voir server/company.ts). */
+export const searchCompanies = async (name: string) => (await askCompany<{ results: FoundCompany[] }>({ name })).results;
+/** true : actif dans le registre européen ; false : inconnu ; null : le registre ne répond pas. */
+export const checkVat = async (vat: string) => (await askCompany<{ valid: boolean | null }>({ vat })).valid;
 
 const COLUMNS = 'last_name, first_name, address, postal_code, city, country, phone, company, vat_number';
 

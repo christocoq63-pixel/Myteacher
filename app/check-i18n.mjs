@@ -20,7 +20,7 @@ for (const f of readdirSync('src').filter((f) => /\.tsx?$/.test(f) && !/^(Admin|
 for (const s of JSON.parse(readFileSync('../shared/scenarios.json', 'utf8')).scenarios) [s.title, s.description, s.user_role_fr].forEach(add);
 for (const list of Object.values(JSON.parse(readFileSync('../shared/teachers.json', 'utf8')).accents)) list.forEach((a) => add(a.label));
 // Erreurs du serveur que l'élève peut voir.
-for (const f of ['access', 'billing', 'exercises', 'plan', 'reader', 'speak', 'translate', 'api']) all(readFileSync(`server/${f}.ts`, 'utf8').replace(/Method not allowed|bad signature|[A-Z_]+ manquante?s?\.?/g, ''), /error: '([^']+)'/g);
+for (const f of ['access', 'billing', 'company', 'exercises', 'plan', 'reader', 'speak', 'translate', 'api']) all(readFileSync(`server/${f}.ts`, 'utf8').replace(/Method not allowed|bad signature|[A-Z_]+ manquante?s?\.?/g, ''), /error: '([^']+)'/g);
 ['Ton essai gratuit est terminé.', 'Ton abonnement n’est plus actif.'].forEach(add);
 // Titres des séries de vocabulaire.
 for (const f of readdirSync('../supabase/migrations')) all(readFileSync(`../supabase/migrations/${f}`, 'utf8'), /^ {2}\('en-[ac]\d-[we]\d\d', 'en', '[A-C]\d', '\w+', \d+, '((?:[^']|'')+)'/gm);

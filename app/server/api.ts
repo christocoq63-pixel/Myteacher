@@ -8,6 +8,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { accessEnvFrom, canStudy, checkAccess, hasSecondTeacher } from './access.ts';
 import { adminMe, adminMemory, adminSettings, adminSkills, adminStudents, teacherBrain } from './admin.ts';
 import { billingAction, billingEnvFrom, billingInfo, billingWebhook } from './billing.ts';
+import { company } from './company.ts';
 import { checkAnswer, generateExercises } from './exercises.ts';
 import { explainWord, getArticle, simplify } from './reader.ts';
 import { speak } from './speak.ts';
@@ -188,6 +189,20 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     }
   }
 
+  async function findCompany(req: IncomingMessage, send: Send) {
+    if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
+    if (!access) return send(500, missingSupabase);
+    const body = await readJson(req);
+    if (!body) return send(400, { error: 'JSON invalide' });
+    try {
+      const r = await company(access, req.headers.authorization, body);
+      return send(r.status, r.body);
+    } catch (e) {
+      console.error('société', e instanceof Error ? e.message : e);
+      return send(502, { error: 'Recherche indisponible pour le moment. Tu peux écrire le numéro toi-même.' });
+    }
+  }
+
   async function plan(req: IncomingMessage, send: Send) {
     if (req.method !== 'GET' && req.method !== 'POST') return send(405, { error: 'Method not allowed' });
     if (!access) return send(500, missingSupabase);
@@ -262,6 +277,7 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     if (path === '/api/token') await token(req, sender(res));
     else if (path === '/api/plan') await plan(req, sender(res));
     else if (path === '/api/usage') await usage(req, sender(res));
+    else if (path === '/api/company') await findCompany(req, sender(res));
     else if (path === '/api/billing') await pay(req, sender(res), 'info');
     else if (path === '/api/billing/checkout') await pay(req, sender(res), 'checkout');
     else if (path === '/api/billing/portal') await pay(req, sender(res), 'portal');

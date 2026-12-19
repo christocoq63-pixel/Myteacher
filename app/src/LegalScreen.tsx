@@ -80,7 +80,7 @@ export function LegalScreen() {
       <div className="legal-table"><table>
         <thead><tr><th>Données</th><th>Pour quoi faire</th><th>Base légale</th></tr></thead>
         <tbody>
-          <tr><td>E-mail et mot de passe (chiffré), nom, prénom, adresse, téléphone, société et numéro de TVA si tu les donnes</td><td>Créer et gérer le compte, l’abonnement et la facturation</td><td>Contrat</td></tr>
+          <tr><td>E-mail et mot de passe (chiffré), nom, prénom, adresse, téléphone, société et numéro de TVA si tu les donnes (le nom de la société est cherché dans l’annuaire public des entreprises, et le numéro vérifié auprès de la Commission européenne, quand tu le demandes)</td><td>Créer et gérer le compte, l’abonnement et la facturation</td><td>Contrat</td></tr>
           <tr><td>Voix pendant les cours et le traducteur</td><td>La transformer en texte pour que le prof puisse répondre. L’application n’enregistre pas le son.</td><td>Contrat</td></tr>
           <tr><td>Ce que tu dis en cours (notes du prof et derniers échanges écrits), erreurs, niveau, vocabulaire, exercices, lectures, planning, temps de travail</td><td>Adapter les cours, permettre au prof de se souvenir de toi et décompter les minutes</td><td>Contrat</td></tr>
           <tr><td>Téléphone ou e-mail, heure du cours</td><td>Envoyer un rappel avant le cours, si tu l’as demandé</td><td>Contrat</td></tr>
