@@ -473,7 +473,7 @@ function ResetAccount({ student, onReset }: { student: StudentRow; onReset: (usa
         <form className="reset-form" onSubmit={(e) => { e.preventDefault(); void reset(); }}>
           <p><b>Effacé pour toujours :</b> niveau, prof et langues choisis, réglages, cours et leurs coûts, mémoire des profs, planning, exercices, lectures, vocabulaire et lexique.</p>
           <p><b>Gardé :</b> l’adresse e-mail, le mot de passe, la fiche, le statut administrateur et l’option 2e prof.</p>
-          <p><b>Temps de cours :</b> {student.usage?.plan === 'monthly' ? 'l’abonnement garde ses dates, et les minutes déjà utilisées sont rendues.' : 'un nouvel essai gratuit de 60 minutes sur 7 jours commence.'}</p>
+          <p><b>Temps de cours :</b> {student.usage?.plan === 'monthly' ? 'l’abonnement garde ses dates, et les minutes déjà utilisées sont rendues.' : 'un nouvel essai gratuit de 225 minutes sur 15 jours commence.'}</p>
           <label>Tape EFFACER pour confirmer
             <input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus />
           </label>

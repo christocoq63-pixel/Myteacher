@@ -7,6 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { accessEnvFrom, canStudy, checkAccess, hasSecondTeacher } from './access.ts';
 import { adminMe, adminMemory, adminSettings, adminSkills, adminStudents, teacherBrain } from './admin.ts';
+import { billingAction, billingEnvFrom, billingInfo, billingWebhook } from './billing.ts';
 import { checkAnswer, generateExercises } from './exercises.ts';
 import { explainWord, getArticle, simplify } from './reader.ts';
 import { speak } from './speak.ts';
@@ -29,6 +30,7 @@ function sender(res: ServerResponse): Send {
 /** Renvoie un gestionnaire ; il retourne false si l'URL n'est pas une route d'API. */
 export function createApiHandler(env: Record<string, string | undefined>) {
   const access = accessEnvFrom(env as Record<string, string>);
+  const billing = billingEnvFrom(env);
   const missingSupabase = {
     error: 'Supabase non configuré : VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY / SUPABASE_SERVICE_ROLE_KEY manquants.',
   };
@@ -151,11 +153,38 @@ export function createApiHandler(env: Record<string, string | undefined>) {
       const body = await readJson(req);
       if (!body) return send(400, { error: 'JSON invalide' });
       const run = { skills: adminSkills, memory: adminMemory, students: adminStudents, settings: adminSettings }[action];
-      const r = await run(access, req.headers.authorization, body);
+      const r = await run(access, req.headers.authorization, body, billing);
       return send(r.status, r.body);
     } catch (e) {
       console.error('admin', e);
       return send(502, { error: 'Administration indisponible pour le moment.' });
+    }
+  }
+
+  async function pay(req: IncomingMessage, send: Send, action: 'info' | 'checkout' | 'portal' | 'sync' | 'webhook') {
+    if (req.method !== (action === 'info' ? 'GET' : 'POST')) return send(405, { error: 'Method not allowed' });
+    if (!access) return send(500, missingSupabase);
+    try {
+      let r;
+      if (action === 'info') r = await billingInfo(access, billing, req.headers.authorization);
+      else if (action === 'webhook') {
+        const chunks: Buffer[] = []; // octets exacts : la signature porte sur eux
+        let size = 0;
+        for await (const chunk of req) {
+          size += chunk.length;
+          if (size > 1_000_000) return send(413, { error: 'Requête trop grande' });
+          chunks.push(chunk);
+        }
+        r = await billingWebhook(access, billing, Buffer.concat(chunks), req.headers['stripe-signature'] as string | undefined);
+      } else {
+        const body = await readJson(req);
+        if (!body) return send(400, { error: 'JSON invalide' });
+        r = await billingAction(access, billing, req.headers.authorization, action, body);
+      }
+      return send(r.status, r.body);
+    } catch (e) {
+      console.error('abonnement', action, e instanceof Error ? e.message : e);
+      return send(502, { error: 'Paiement indisponible pour le moment, réessaie dans un instant.' });
     }
   }
 
@@ -233,6 +262,11 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     if (path === '/api/token') await token(req, sender(res));
     else if (path === '/api/plan') await plan(req, sender(res));
     else if (path === '/api/usage') await usage(req, sender(res));
+    else if (path === '/api/billing') await pay(req, sender(res), 'info');
+    else if (path === '/api/billing/checkout') await pay(req, sender(res), 'checkout');
+    else if (path === '/api/billing/portal') await pay(req, sender(res), 'portal');
+    else if (path === '/api/billing/sync') await pay(req, sender(res), 'sync');
+    else if (path === '/api/billing/webhook') await pay(req, sender(res), 'webhook');
     else if (path === '/api/exercises') await exercises(req, sender(res), 'generate');
     else if (path === '/api/exercises/check') await exercises(req, sender(res), 'check');
     else if (path === '/api/reader/article') await reader(req, sender(res), 'article');

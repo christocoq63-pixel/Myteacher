@@ -28,12 +28,14 @@ type Props = {
   };
   /** Look et couleur de l'appli. */
   looks?: { extras: Record<string, string>; onChange: (changes: Record<string, string>) => void };
+  /** Présent quand la vente est ouverte. */
+  subscription?: { active: boolean; onOpen: () => void };
   /** Présent pour les administrateurs seulement. */
   onAdmin?: () => void;
   onDone: () => void;
 };
 
-export function AccountScreen({ email, recovery = false, profile, learning, looks, onAdmin, onDone }: Props) {
+export function AccountScreen({ email, recovery = false, profile, learning, looks, subscription, onAdmin, onDone }: Props) {
   const [detailsSaved, setDetailsSaved] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -67,6 +69,9 @@ export function AccountScreen({ email, recovery = false, profile, learning, look
       <h1>{recovery ? t('Nouveau mot de passe') : t('Mon compte')}</h1>
       <p className="lead">{email}{onAdmin && t(' · administrateur')}</p>
       {onAdmin && <button className="secondary" onClick={onAdmin}><Icon name="gear" />{t('Ouvrir l’administration')}</button>}
+      {subscription && (
+        <button className={subscription.active ? 'secondary' : 'start'} onClick={subscription.onOpen}>{subscription.active ? t('Mon abonnement') : t('Voir les abonnements')}</button>
+      )}
       {learning && (
         <section className="my-learning">
           <Chips label={t('Mon niveau en {langue}', { langue: langInText(learning.choice.lang) })} options={optionsFor('level')} value={learning.choice.level} onChange={(level) => learning.onChange({ level })} />
@@ -105,6 +110,7 @@ export function AccountScreen({ email, recovery = false, profile, learning, look
         <button className="start" type="submit" disabled={busy}>{busy ? t('Un instant…') : t('Enregistrer le mot de passe')}</button>
       </form>
       <button className="secondary" onClick={() => void signOut()}>{t('Se déconnecter de cet appareil')}</button>
+      <p className="legal-link"><a href="/conditions" target="_blank" rel="noreferrer">{t('Conditions de vente et données personnelles')}</a></p>
     </main>
   );
 }

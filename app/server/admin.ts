@@ -14,6 +14,7 @@
 
 import catalog from '../../shared/teachers.json' with { type: 'json' };
 import { type AccessEnv, fetchUsage, hasSecondTeacher, verifyUser } from './access.ts';
+import { type BillingEnv, cancelSubscriptions } from './billing.ts';
 import { BRAINS } from './token.ts';
 
 const TEACHER_IDS = catalog.teachers.map((t) => t.id);
@@ -301,8 +302,14 @@ async function changeEmail(cfg: AccessEnv, me: string, userId: string, value: un
 }
 
 /** Supprime le compte pour toujours. La base efface tout ce qui lui appartient (« on delete cascade » sur chaque table). */
-async function deleteStudent(cfg: AccessEnv, me: string, userId: string): Promise<AdminResult> {
+async function deleteStudent(cfg: AccessEnv, billing: BillingEnv | null, me: string, userId: string): Promise<AdminResult> {
   if (userId.toLowerCase() === me.toLowerCase()) return { status: 400, body: { error: 'Tu ne peux pas supprimer ton propre compte.' } };
+  try {
+    await cancelSubscriptions(cfg, billing, userId);
+  } catch (e) {
+    console.error('arrêt de l’abonnement', e);
+    return { status: 502, body: { error: 'L’abonnement Stripe n’a pas pu être arrêté : le compte n’est pas supprimé. Réessaie dans un instant.' } };
+  }
   const res = await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${userId}`, {
     method: 'DELETE', headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}` },
   });
@@ -376,8 +383,8 @@ const HISTORY = [
   'study_plans', 'appointments', 'teacher_memory', 'user_errors', 'exercise_sessions', 'reading_history', 'study_time',
   'lexicon', 'vocab_progress', 'vocab_results', 'level_assessments', 'lesson_sessions',
 ];
-const TRIAL_DAYS = 7; // comme à l'inscription (001_comptes.sql)
-const TRIAL_MINUTES = 60;
+const TRIAL_DAYS = 15; // comme à l'inscription (016_essai_abonnement.sql)
+const TRIAL_MINUTES = 225;
 
 /**
  * Remet un compte à zéro, comme au premier jour. Gardés : connexion, fiche, statut administrateur, option 2e prof, abonnement.
@@ -417,7 +424,7 @@ const intIn = (v: unknown, max: number): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
 
 /** Élèves et temps restant ; prolongation en jours et/ou en minutes. */
-export async function adminStudents(cfg: AccessEnv, authHeader: string | undefined, body: Record<string, unknown>): Promise<AdminResult> {
+export async function adminStudents(cfg: AccessEnv, authHeader: string | undefined, body: Record<string, unknown>, billing: BillingEnv | null = null): Promise<AdminResult> {
   const me = await adminId(cfg, authHeader);
   if (!me) return { status: 403, body: { error: 'Réservé à l’administrateur.' } };
 
@@ -479,7 +486,7 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
   }
   if (body.action === 'email' || body.action === 'delete') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
-    return body.action === 'email' ? changeEmail(cfg, me, body.user_id, body.email) : deleteStudent(cfg, me, body.user_id);
+    return body.action === 'email' ? changeEmail(cfg, me, body.user_id, body.email) : deleteStudent(cfg, billing, me, body.user_id);
   }
   if (body.action === 'admin') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };

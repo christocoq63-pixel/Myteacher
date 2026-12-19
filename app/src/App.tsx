@@ -27,10 +27,17 @@ import { TeacherPicker, loadUsedTeachers, type UsedTeacher } from './TeacherPick
 import { TranslatorScreen } from './TranslatorScreen';
 import { VocabularyScreen } from './VocabularyScreen';
 import { forgetPickedUi, pickedUi, pickUi, setUi, t, uiKnown, useUi, type Ui } from './i18n';
+import { type Billing, loadBilling, stripeReturn, syncBilling } from './billing';
+import { LegalScreen } from './LegalScreen';
+import { SubscribeScreen } from './SubscribeScreen';
 import { LanguageScreen, UiSelect } from './UiLanguage';
 
 export default function App() {
   useUi(); // toute l'appli se redessine quand la langue de l'interface change
+  return /^\/conditions\/?$/.test(window.location.pathname) ? <LegalScreen /> : <Main />; // page publique, sans connexion
+}
+
+function Main() {
   const { session, loading } = useSession();
   const [greeted, setGreeted] = useState(uiKnown); // langue de l'interface déjà connue sur cet appareil
   const [recovering, setRecovering] = useState(isRecovery);
@@ -113,6 +120,9 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [inPlan, setInPlan] = useState(false);
   const [inInstall, setInInstall] = useState(false);
+  const [billing, setBilling] = useState<Billing | null>(null); // null = vente pas ouverte, ou pas encore su
+  const [inSubscribe, setInSubscribe] = useState(false);
+  const [paid, setPaid] = useState<'wait' | 'ok' | 'late' | null>(stripeReturn === 'ok' ? 'wait' : null);
   const installed = useInstalled();
   const [inInterview, setInInterview] = useState(false);
   const [choosing, setChoosing] = useState<false | 'change' | 'add'>(false); // liste des profs ouverte
@@ -161,6 +171,24 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       .catch((e) => setBlocked(e instanceof Error ? e.message : String(e)));
   }, []);
   useEffect(refreshUsage, [refreshUsage]);
+
+  // Abonnement ; au retour de Stripe, on le relit tout de suite sans attendre son message au serveur.
+  useEffect(() => {
+    void (async () => {
+      const tries = stripeReturn === 'ok' ? 4 : stripeReturn === 'retour' ? 1 : 0;
+      for (let i = 1; i <= tries; i++) {
+        if (await syncBilling().then((r) => r.subscription !== null, () => false)) {
+          setPaid((p) => p && 'ok');
+          break;
+        }
+        if (i < tries) await new Promise((r) => setTimeout(r, 2000));
+        else setPaid((p) => p && 'late');
+      }
+      if (tries) refreshUsage();
+      const b = await loadBilling().catch(() => null);
+      setBilling(b && (b.offers.length || b.subscription) ? b : null);
+    })();
+  }, [userId, refreshUsage]);
 
   // Le bouton d'administration n'apparaît que pour les comptes administrateurs.
   useEffect(() => {
@@ -355,9 +383,11 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       onLearn={second && courses.length ? (lang) => { setInTranslator(false); setWish(lang); setChoosing('add'); } : undefined}
       onBack={() => setInTranslator(false)} />
   );
+  if (inSubscribe && billing) return <SubscribeScreen billing={billing} usage={usage} onBack={() => setInSubscribe(false)} />;
   if (inAccount) return <AccountScreen email={session.user.email ?? ''} profile={{ userId, details, onSaved: onDetails }}
       learning={{ choice, taken: allCourses.map((c) => c.lang), assessment: assessmentFor(choice.lang), canStart: !blocked, onChange: updateAll, onInterview: () => { setInAccount(false); setInInterview(true); } }}
       looks={{ extras, onChange: (changes) => save({ ...prefs, extras: { ...extras, ...changes } }) }}
+      subscription={billing ? { active: Boolean(billing.subscription), onOpen: () => setInSubscribe(true) } : undefined}
       onAdmin={isAdmin ? () => { setInAccount(false); setInAdmin(true); } : undefined}
       onDone={() => setInAccount(false)} />;
   const lessonsWith = usedTeachers.find((u) => u.id === choice.teacher)?.lessons ?? 0;
@@ -442,6 +472,9 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       plan={plan}
       usage={usage}
       blocked={blocked}
+      paid={paid}
+      onSubscribe={billing ? () => setInSubscribe(true) : undefined}
+      subscribed={Boolean(billing?.subscription)}
       tiles={tiles}
       onInstall={installed ? undefined : () => setInInstall(true)}
       onStart={locked ? openInterview : () => setInSession(true)}

@@ -18,6 +18,8 @@ export type Usage = {
   minutes_quota: number;
   minutes_used: number;
   minutes_left: number;
+  billing?: 'month' | 'year' | null; // payé par Stripe
+  minutes_until?: string; // renouvellement des minutes (chaque mois, même à l'année)
 };
 
 export type AccessResult =

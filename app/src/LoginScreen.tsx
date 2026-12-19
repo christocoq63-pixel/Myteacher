@@ -110,6 +110,7 @@ export function LoginScreen() {
           )}
         </form>
       )}
+      <p className="legal-link"><a href="/conditions" target="_blank" rel="noreferrer">{t('Conditions de vente et données personnelles')}</a></p>
     </main>
   );
 }

@@ -20,6 +20,9 @@ export type HomeProps = {
   plan: PlanView | null;
   usage: Usage | null;
   blocked: string | null;
+  paid: 'wait' | 'ok' | 'late' | null; // retour de la page de paiement
+  onSubscribe?: () => void; // absent : la vente n'est pas ouverte
+  subscribed: boolean;
   locked: boolean; // entretien de niveau pas encore fait : tout le menu y mène
   tiles: HomeTile[];
   onInstall?: () => void; // absent : l'appli est déjà installée
@@ -55,7 +58,7 @@ function Face(p: HomeProps) {
         {p.teacher ? <div className="hero-teacher"><TeacherLines {...p} teacher={p.teacher} /></div> : <NoTeacher />}
       </section>
       <div className="home-body">
-        {p.blocked && <div className="card warn">{p.blocked}</div>}
+        <AccessNote {...p} />
         <LockedNote {...p} />
         <StartButton {...p} />
         {p.plan && <NextLesson plan={p.plan} onPlan={p.onPlan} />}
@@ -114,7 +117,7 @@ function Parcours(p: HomeProps) {
       </header>
 
       <div className="home-body">
-        {p.blocked && <div className="card warn">{p.blocked}</div>}
+        <AccessNote {...p} />
         <LockedNote {...p} />
         {tab === 'today' ? (
           <>
@@ -191,8 +194,8 @@ function Editorial(p: HomeProps) {
         {p.plan && <button className="plate-next" onClick={p.onPlan}>{t('Prochain cours')}<b>{nextLabel(p.plan)}</b></button>}
       </section>
       <StartButton {...p} />
-      {p.blocked && <div className="card warn">{p.blocked}</div>}
-        <LockedNote {...p} />
+      <AccessNote {...p} />
+      <LockedNote {...p} />
       <nav className="index" aria-label={t('S’entraîner')}>
         {p.tiles.map((x) => (
           <button key={x.id} disabled={x.off} onClick={x.onClick}><span>{x.label}</span><small>{x.hint}</small></button>
@@ -226,6 +229,34 @@ function NoTeacher() {
   return <div className="hero-teacher"><b>{t('Ton prof')}</b><span>{t('Tu le choisiras juste après ton entretien.')}</span></div>;
 }
 
+/** Paiement reçu, accès terminé, ou essai bientôt fini. */
+function AccessNote({ blocked, usage, paid, onSubscribe, subscribed }: HomeProps) {
+  if (paid === 'wait') return <div className="card" role="status">{t('Paiement reçu, on ouvre ton abonnement…')}</div>;
+  if (paid === 'ok' && !blocked) return <div className="card paid" role="status">{t('✓ Merci ! Ton abonnement est actif.')}</div>;
+  if (paid === 'late') return <div className="card warn" role="status">{t('Ton abonnement n’apparaît pas encore. Recharge la page dans une minute ; inutile de payer une deuxième fois.')}</div>;
+  const button = onSubscribe && <button className="start" onClick={onSubscribe}>{subscribed ? t('Gérer mon abonnement') : t('Voir les abonnements')}</button>;
+  if (blocked) {
+    return (
+      <div className="card warn access-note">
+        <p>{blocked}{usage && onSubscribe && !subscribed && <> {t('Abonne-toi pour continuer : ton prof et tes progrès sont gardés.')}</>}</p>
+        {usage && button}
+      </div>
+    );
+  }
+  if (!usage || usage.plan !== 'trial' || !onSubscribe) return null;
+  const days = Math.ceil((Date.parse(usage.period_end) - Date.now()) / 86_400_000);
+  if (days > 3 && usage.minutes_left > 20) return null;
+  return (
+    <div className="card access-note">
+      <p>
+        {days > 3 ? t('Il te reste {n} minutes d’essai gratuit.', { n: Math.floor(usage.minutes_left) })
+          : days > 1 ? t('Ton essai gratuit se termine dans {n} jours.', { n: days }) : t('Ton essai gratuit se termine aujourd’hui ou demain.')}
+      </p>
+      {button}
+    </div>
+  );
+}
+
 function LockedNote({ locked, blocked }: HomeProps) {
   if (!locked || blocked) return null;
   return <p className="locked-note" role="note">{t('Commence par ton entretien de {n} minutes. Le menu s’ouvrira ensuite.', { n: INTERVIEW_MINUTES })}</p>;
@@ -254,7 +285,7 @@ function Tiles({ tiles }: { tiles: HomeTile[] }) {
 
 function UsageLine({ usage, blocked }: HomeProps) {
   if (!usage || blocked) return null;
-  const end = new Date(usage.period_end).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
+  const end = new Date(usage.minutes_until ?? usage.period_end).toLocaleDateString(locale(), { day: 'numeric', month: 'long' });
   const pct = usage.minutes_quota ? Math.min(100, (usage.minutes_used / usage.minutes_quota) * 100) : 100;
   return (
     <div className="usage">

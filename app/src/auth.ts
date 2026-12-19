@@ -130,6 +130,8 @@ export type Usage = {
   minutes_quota: number;
   minutes_used: number;
   minutes_left: number;
+  billing?: 'month' | 'year' | null;
+  minutes_until?: string; // renouvellement des minutes (chaque mois, même à l'année)
 };
 
 export async function fetchUsage(): Promise<{ usage: Usage | null; blocked?: string; second_teacher?: boolean }> {

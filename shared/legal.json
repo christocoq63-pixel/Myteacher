@@ -1,0 +1,14 @@
+{
+  "version": "2026-12-19",
+  "seller": {
+    "name": "",
+    "form": "",
+    "registration": "",
+    "vat": "",
+    "address": "",
+    "email": "",
+    "phone": "",
+    "director": ""
+  },
+  "mediator": { "name": "", "address": "", "website": "" }
+}

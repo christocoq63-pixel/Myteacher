@@ -83,7 +83,7 @@ Ouvrez http://localhost:5173, choisissez une combinaison, puis « Commencer le c
 2. **SQL Editor** → collez le contenu de `supabase/migrations/001_comptes.sql` → **Run**,
    puis faites de même avec `002_privileges.sql` (droits d'accès aux tables)
    et `003_corrections_exercices.sql` (fautes relevées pendant les cours, exercices).
-   Cela crée les profils, les droits (essai gratuit de 7 jours / 60 min à l'inscription)
+   Cela crée les profils, les droits (essai gratuit à l'inscription : 15 jours / 225 min depuis `016_essai_abonnement.sql`)
    et le journal des séances, protégés par Row Level Security.
 3. **Authentication → URL Configuration** : Site URL = `http://localhost:5173`
    (ajoutez aussi cette adresse dans *Redirect URLs*).
@@ -92,7 +92,17 @@ Ouvrez http://localhost:5173, choisissez une combinaison, puis « Commencer le c
    `SUPABASE_SERVICE_ROLE_KEY` (clé secrète, serveur uniquement).
 5. Relancez l'agent et `npm run dev`.
 
-Activer un abonnement à la main (en attendant RevenueCat), dans le SQL Editor :
+### Paiement (Stripe)
+
+1. Remplir `shared/legal.json` (vendeur et médiateur) : sans ces mentions, la vente reste fermée.
+2. Exécuter `supabase/migrations/016_essai_abonnement.sql`.
+3. Mettre `STRIPE_SECRET_KEY` dans `deploy/.env` (clé de test d'abord), puis dans `deploy/` :
+   `docker compose run --rm -T web node server/stripe-setup.ts >> .env && docker compose up -d`.
+
+Les prix sont dans `app/server/stripe-setup.ts`. Stripe prévient l'appli à chaque changement
+(`/api/billing/webhook`) ; `server/billing.ts` recopie alors l'abonnement dans `entitlements`.
+
+Activer un abonnement à la main (sans paiement), dans le SQL Editor :
 
 ```sql
 select public.activate_subscription('eleve@exemple.com');        -- 900 min / 1 mois

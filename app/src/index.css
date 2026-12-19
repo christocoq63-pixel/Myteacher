@@ -633,3 +633,42 @@ button.secondary { min-height: 48px; border: 0; background: var(--tile); color: 
 .lang-choice small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
 .chosen-lang { margin: 14px 0; }
 .login-email { overflow-wrap: anywhere; }
+
+/* ── Abonnement, conditions ── */
+.access-note { display: grid; gap: 12px; }
+.access-note p { margin: 0; }
+.access-note .start { margin: 0; }
+.card.paid { color: #14633a; font-weight: 600; }
+.perks { margin: 0 0 20px; padding-left: 20px; line-height: 1.7; }
+.offers { border: 0; padding: 0; margin: 0 0 16px; display: grid; gap: 10px; }
+.offers legend { font-weight: 700; padding: 0; margin-bottom: 10px; }
+.offers label { display: flex; align-items: center; gap: 14px; padding: 16px; border: 2px solid transparent; border-radius: var(--r); background: var(--tile); cursor: pointer; }
+.offers label.on { border-color: var(--brand); }
+.offers input, .accept input { width: 20px; height: 20px; flex-shrink: 0; margin: 0; accent-color: var(--brand); }
+.offers label > span { display: grid; gap: 2px; }
+.offers .amount { margin-left: auto; text-align: right; }
+.offers .amount b { font-size: 1.35rem; font-family: var(--display); }
+.offers small { color: var(--muted); font-size: 0.875rem; }
+.accept { display: flex; gap: 12px; align-items: flex-start; margin: 16px 0; line-height: 1.45; cursor: pointer; }
+.accept a, .legal a, .legal-link a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.legal-link { text-align: center; font-size: 0.9rem; color: var(--muted); margin: 20px 0; }
+.legal { line-height: 1.6; }
+.legal h1 { overflow-wrap: anywhere; hyphens: auto; }
+.legal h2 { margin: 34px 0 8px; font-size: 1.25rem; scroll-margin-top: 12px; }
+.legal h3 { margin: 22px 0 6px; font-size: 1.05rem; }
+.legal p { margin: 0 0 10px; }
+.legal header a { text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+.legal mark { background: #ffe08a; color: #4a3500; padding: 0 4px; }
+.legal-nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0; }
+.legal-nav a { display: inline-flex; align-items: center; min-height: 44px; }
+.legal-table { overflow-x: auto; margin: 10px 0; }
+.legal-table table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 0.92rem; }
+.legal-table :is(th, td) { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); }
+@media (max-width: 600px) {
+  .legal-table thead { display: none; }
+  .legal-table table { min-width: 0; }
+  .legal-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .legal-table td { display: block; padding: 2px 0; border: 0; }
+  .legal-table td:first-child { font-weight: 600; }
+  .legal-table td:last-child { color: var(--muted); }
+}
