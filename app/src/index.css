@@ -433,6 +433,8 @@ button.secondary { min-height: 48px; border: 0; background: var(--tile); color: 
 .teacher-row button { border: 0; background: none; padding: 0; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 .tabbar { position: fixed; inset: auto 0 0; z-index: 3; background: #fff; border-top: 1px solid var(--line); display: flex; justify-content: center; padding: 8px 10px calc(10px + env(safe-area-inset-bottom)); }
 .tabbar button { flex: 1; max-width: 150px; border: 0; background: none; color: var(--muted); display: grid; justify-items: center; gap: 4px; padding: 6px 0; font-size: 0.8rem; font-weight: 500; }
+.tabbar button:disabled { opacity: 0.45; }
+@media (max-width: 420px) { .tabbar { padding-inline: 4px; } .tabbar button { font-size: 0.72rem; } }
 .tabbar [aria-current] { color: var(--ink); font-weight: 700; }
 
 /* ── Accueil 3 : Éditorial ── */

@@ -69,6 +69,7 @@ function Parcours(p: HomeProps) {
   }, []);
   const today = dayKey(new Date());
   const tile = (id: string) => p.tiles.find((t) => t.id === id);
+  const translator = tile('translator');
   const steps = [
     { tile: tile('level'), title: 'Trouver ton niveau', done: false },
     { tile: tile('vocabulary'), title: 'Apprendre quelques mots', done: week?.vocabularyToday },
@@ -148,6 +149,7 @@ function Parcours(p: HomeProps) {
       <nav className="tabbar" aria-label="Menu">
         <button aria-current={tab === 'today' ? 'page' : undefined} onClick={() => setTab('today')}><Icon name="home" size={24} />Aujourd’hui</button>
         <button aria-current={tab === 'train' ? 'page' : undefined} onClick={() => setTab('train')}><Icon name="target" size={24} />S’entraîner</button>
+        {translator && <button disabled={translator.off} onClick={translator.onClick}><Icon name="translate" size={24} />Traducteur</button>}
         {p.plan && <button onClick={p.onPlan}><Icon name="calendar" size={24} />Planning</button>}
         <button onClick={p.onAccount}><Icon name="user" size={24} />Compte</button>
       </nav>
