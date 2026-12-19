@@ -1,7 +1,9 @@
 // Administration (réservée aux comptes de la table app_admins) :
-// les « skills », des consignes ajoutées au prompt des profs au début de chaque cours.
+// les « skills », des consignes ajoutées au prompt des profs au début de chaque cours,
+// et la supervision des élèves (temps de travail, mémoire des profs, skills, prolongation).
 import { useCallback, useEffect, useState } from 'react';
-import { authHeaders } from './auth';
+import { adminCall } from './adminApi';
+import { AdminStudents } from './AdminStudents';
 import { TEACHERS, teacherById } from './catalog';
 import { OPTIONS } from './choices';
 
@@ -11,18 +13,27 @@ type Draft = { id?: number; title: string; instructions: string; teacher: string
 const EMPTY: Draft = { title: '', instructions: '', teacher: '', lang: '', active: true };
 const LANGS = OPTIONS.lang.options;
 
-async function call<T>(body: unknown): Promise<T> {
-  const res = await fetch('/api/admin/skills', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data as T;
-}
+const call = <T,>(body: unknown) => adminCall<T>('skills', body);
 
 export function AdminScreen({ onBack }: { onBack: () => void }) {
+  const [tab, setTab] = useState<'students' | 'skills'>('students');
+  return (
+    <main className="setup admin">
+      <header className="account">
+        <button className="ghost" onClick={onBack}>← Retour</button>
+      </header>
+      <h1>Administration</h1>
+      <div className="tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'students'} className={tab === 'students' ? 'tab on' : 'tab'} onClick={() => setTab('students')}>Supervision des élèves</button>
+        <button role="tab" aria-selected={tab === 'skills'} className={tab === 'skills' ? 'tab on' : 'tab'} onClick={() => setTab('skills')}>Skills des profs</button>
+      </div>
+      {tab === 'students' && <AdminStudents onOpenSkills={() => setTab('skills')} />}
+      {tab === 'skills' && <Skills />}
+    </main>
+  );
+}
+
+function Skills() {
   const [skills, setSkills] = useState<Skill[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,11 +73,7 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
     `${s.teacher ? teacherById(s.teacher).name : 'Tous les profs'} · ${s.lang ? (LANGS.find((l) => l.value === s.lang)?.label ?? s.lang) : 'toutes les langues'}`;
 
   return (
-    <main className="setup admin">
-      <header className="account">
-        <button className="ghost" onClick={onBack}>← Retour</button>
-      </header>
-      <h1>Administration <small>skills des profs</small></h1>
+    <>
       <p className="lead">
         Une skill est une consigne que le prof suit pendant ses cours : une spécialité (entretien d’embauche, vocabulaire
         médical…), une façon d’enseigner, un rituel. Elle s’applique dès le cours suivant.
@@ -132,6 +139,6 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
           </li>
         ))}
       </ul>
-    </main>
+    </>
   );
 }

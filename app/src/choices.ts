@@ -75,7 +75,8 @@ export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent'>, { labe
   avatar: {
     label: 'Avatar',
     options: [
-      { value: 'local', label: 'Animé sur l’appareil', hint: '0 € / minute' },
+      { value: 'portrait', label: 'Vignette animée', hint: '0 € / minute' },
+      { value: 'local', label: 'Personnage 3D', hint: '0 € / minute' },
       { value: 'simli', label: 'Vidéo réaliste (Simli)', hint: '≈ 0,01 $ / minute' },
     ],
   },

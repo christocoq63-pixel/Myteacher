@@ -1,8 +1,9 @@
 // Lecture de vrais textes (Wikipédia) par sujet, version simplifiée au niveau
 // de l'élève, mots cliquables et lexique personnel (reprise du lecteur de MonProf).
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authHeaders, supabase } from './auth';
 import { useReadAloud } from './readAloud';
+import { useStudyTime } from './studyTime';
 
 const TOPICS: { id: string; label: string }[] = [
   { id: 'travel', label: '✈️ Voyage' },
@@ -76,6 +77,9 @@ type Props = {
   onBack: () => void;
 };
 
+// Un texte compte comme « lu » si l'élève y a passé un peu de temps et en a atteint la fin.
+const MIN_READ_MS = 20_000;
+
 // Le texte envoyé au prof est borné : on coupe à la fin d'une phrase.
 function excerpt(text: string, max = 2400): string {
   if (text.length <= max) return text;
@@ -85,6 +89,7 @@ function excerpt(text: string, max = 2400): string {
 }
 
 export function ReaderScreen({ lang, accent, langLabel, level, native, teacherName, teacher, tts, speed, canTalk, onDiscuss, onBack }: Props) {
+  useStudyTime('reading', lang);
   const [tab, setTab] = useState<'read' | 'lexicon'>('read');
   const [article, setArticle] = useState<Article | null>(null);
   const [simple, setSimple] = useState<string | null>(null);
@@ -182,6 +187,33 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
   const voice = useMemo(() => ({ lang, accent, teacher, tts, speed }), [lang, accent, teacher, tts, speed]);
   const aloud = useReadAloud(voice, paragraphs);
 
+  // Textes lus : enregistrés une fois chacun, pour que le prof puisse en reparler.
+  const endRef = useRef<HTMLParagraphElement>(null);
+  const recorded = useRef<Article | null>(null);
+  const recordRead = useCallback((art: Article) => {
+    if (!supabase || recorded.current === art) return;
+    recorded.current = art;
+    void supabase
+      .from('reading_history')
+      .insert({ lang: art.lang, title: art.title.slice(0, 200), url: art.url.slice(0, 500), excerpt: excerpt(art.text, 600) })
+      .then(({ error: err }) => err && console.warn('Lecture non enregistrée', err.message));
+  }, []);
+  const heardAll = aloud.state !== null && aloud.state.index === paragraphs.length - 1;
+  useEffect(() => {
+    if (article && heardAll) recordRead(article);
+  }, [article, heardAll, recordRead]);
+  useEffect(() => {
+    if (!article) return;
+    const openedAt = Date.now();
+    const timer = setInterval(() => {
+      const end = endRef.current?.getBoundingClientRect();
+      if (!end || document.hidden || Date.now() - openedAt < MIN_READ_MS || end.top > window.innerHeight) return;
+      recordRead(article);
+      clearInterval(timer);
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [article, recordRead]);
+
   return (
     <main className="setup reader">
       <header className="account">
@@ -243,14 +275,14 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
                 {aloud.error && <p className="warn">{aloud.error}</p>}
               </div>
               {text && <ClickableText paragraphs={paragraphs} active={aloud.state?.index} onWord={(w, s) => void onWord(w, s)} />}
-              <p className="source">
+              <p className="source" ref={endRef}>
                 {mode === 'simple' ? 'Adapté de ' : 'Source : '}
                 <a href={article.url} target="_blank" rel="noreferrer">« {article.title} », Wikipédia</a> — licence{' '}
                 <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
               </p>
               <div className="discuss">
                 <p>Tu as fini ? Parle de ce texte avec ton prof : questions sur le texte, ton avis, et les mots du texte à réutiliser.</p>
-                <button className="start" disabled={!canTalk || !text} onClick={() => { aloud.stop(); if (text) onDiscuss({ title: article.title, text: excerpt(text) }); }}>
+                <button className="start" disabled={!canTalk || !text} onClick={() => { aloud.stop(); recordRead(article); if (text) onDiscuss({ title: article.title, text: excerpt(text) }); }}>
                   💬 Discuter de ce texte avec {teacherName}
                 </button>
               </div>

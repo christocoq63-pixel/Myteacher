@@ -69,7 +69,7 @@ LLMS = {
 }
 
 TTS_PROVIDERS = ("azure", "elevenlabs", "deepgram")
-AVATARS = ("local", "simli")  # local = avatar dessiné sur l'appareil (0 € / min)
+AVATARS = ("local", "portrait", "simli")  # local (3D) et portrait (vignette) : dessinés sur l'appareil (0 € / min)
 
 # ─── Grille de prix (USD) — ORDRES DE GRANDEUR À VÉRIFIER ────────────────────
 # Sert uniquement à estimer le coût d'une session pendant le prototype.
@@ -82,7 +82,7 @@ PRICES = {
     },
     "stt_per_min": {"deepgram": 0.0077},
     "tts_per_char": {"azure": 15.0 / 1_000_000, "elevenlabs": 0.10 / 1000, "deepgram": 0.030 / 1000},
-    "avatar_per_min": {"local": 0.0, "simli": 0.01},
+    "avatar_per_min": {"local": 0.0, "portrait": 0.0, "simli": 0.01},
     "livekit_per_min": 0.01,  # minute d'agent + bande passante, estimation
 }
 
@@ -112,6 +112,7 @@ class SessionConfig:
     reading_text: str = ""
     # Chargés au début du cours (jamais envoyés par l'appli) :
     memory: dict | None = None  # carnet du prof sur cet élève (table teacher_memory)
+    activity: dict = field(default_factory=dict)  # textes lus et exercices (voir memory.load_context)
     skills: list = field(default_factory=list)  # consignes de l'administrateur (table teacher_skills)
     # Posés par le serveur de jetons (jamais par le client) :
     user_id: str | None = None  # élève Supabase

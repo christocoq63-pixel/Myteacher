@@ -6,11 +6,12 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { accessEnvFrom, checkAccess } from './access.ts';
-import { adminMe, adminSkills } from './admin.ts';
+import { adminMe, adminMemory, adminSkills, adminStudents } from './admin.ts';
 import { checkAnswer, generateExercises } from './exercises.ts';
 import { explainWord, getArticle, simplify } from './reader.ts';
 import { speak } from './speak.ts';
 import { createSessionToken, sanitizeChoice } from './token.ts';
+import { transcribe, translate } from './translate.ts';
 
 type Send = (status: number, body: unknown) => void;
 
@@ -108,7 +109,35 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     }
   }
 
-  async function admin(req: IncomingMessage, send: Send, action: 'me' | 'skills') {
+  async function translator(req: IncomingMessage, send: Send, action: 'translate' | 'transcribe') {
+    if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
+    if (!access) return send(500, missingSupabase);
+    try {
+      if (action === 'translate') {
+        if (!ANTHROPIC_API_KEY) return send(500, { error: 'ANTHROPIC_API_KEY manquante.' });
+        const body = await readJson(req);
+        if (!body) return send(400, { error: 'JSON invalide' });
+        const r = await translate(access, ANTHROPIC_API_KEY, req.headers.authorization, body);
+        return send(r.status, r.body);
+      }
+      if (!env.DEEPGRAM_API_KEY) return send(500, { error: 'DEEPGRAM_API_KEY manquante.' });
+      const chunks: Buffer[] = [];
+      let size = 0;
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 3_000_000) return send(413, { error: 'Enregistrement trop long.' });
+        chunks.push(chunk);
+      }
+      const lang = new URL(req.url ?? '', 'http://localhost').searchParams.get('lang');
+      const r = await transcribe(access, env.DEEPGRAM_API_KEY, req.headers.authorization, lang, req.headers['content-type'] ?? '', Buffer.concat(chunks));
+      return send(r.status, r.body);
+    } catch (e) {
+      console.error('traducteur', e);
+      return send(502, { error: 'Traducteur indisponible pour le moment, réessaie dans un instant.' });
+    }
+  }
+
+  async function admin(req: IncomingMessage, send: Send, action: 'me' | 'skills' | 'memory' | 'students') {
     if (!access) return send(500, missingSupabase);
     try {
       if (action === 'me') {
@@ -119,7 +148,8 @@ export function createApiHandler(env: Record<string, string | undefined>) {
       if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
       const body = await readJson(req);
       if (!body) return send(400, { error: 'JSON invalide' });
-      const r = await adminSkills(access, req.headers.authorization, body);
+      const run = { skills: adminSkills, memory: adminMemory, students: adminStudents }[action];
+      const r = await run(access, req.headers.authorization, body);
       return send(r.status, r.body);
     } catch (e) {
       console.error('admin', e);
@@ -185,8 +215,12 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     else if (path === '/api/reader/simplify') await reader(req, sender(res), 'simplify');
     else if (path === '/api/reader/word') await reader(req, sender(res), 'word');
     else if (path === '/api/reader/speak') await readAloud(req, res);
+    else if (path === '/api/translate') await translator(req, sender(res), 'translate');
+    else if (path === '/api/transcribe') await translator(req, sender(res), 'transcribe');
     else if (path === '/api/admin/me') await admin(req, sender(res), 'me');
     else if (path === '/api/admin/skills') await admin(req, sender(res), 'skills');
+    else if (path === '/api/admin/memory') await admin(req, sender(res), 'memory');
+    else if (path === '/api/admin/students') await admin(req, sender(res), 'students');
     else if (path === '/api/health') sender(res)(200, { ok: true });
     else return false;
     return true;

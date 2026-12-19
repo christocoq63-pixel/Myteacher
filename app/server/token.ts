@@ -19,7 +19,7 @@ const ALLOWED = {
   native: ['fr', 'en', 'es', 'pt', 'de'],
   llm: ['claude-haiku', 'mistral-small', 'mistral-medium'],
   tts: ['azure', 'elevenlabs', 'deepgram'],
-  avatar: ['local', 'simli'],
+  avatar: ['local', 'portrait', 'simli'],
   speed: ['1', '0.8', '0.9', '1.1', '1.2', '1.3', '1.4', '1.5'],
 } as const;
 

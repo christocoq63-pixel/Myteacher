@@ -29,7 +29,7 @@ from livekit.plugins.azure.tts import ProsodyConfig as AzureProsody
 from datetime import datetime, timezone
 
 from accounts import record_lesson
-from memory import load_context, update_memory
+from memory import load_context, record_vocabulary_use, update_memory
 from config import LANGUAGES, LLMS, MAX_ENDPOINTING_DELAY, SessionConfig, env, parse_speed
 from corrections import PRICE_IN, PRICE_OUT, Corrector, record_errors
 from costs import CostTracker
@@ -120,10 +120,11 @@ server = AgentServer(setup_fnc=prewarm)
 async def entrypoint(ctx: JobContext) -> None:
     cfg = SessionConfig.from_metadata(ctx.job.metadata)
     # Carnet du prof sur cet élève + consignes de l'administrateur (avant le prompt).
-    cfg.memory, cfg.skills = await load_context(cfg)
+    cfg.memory, cfg.skills, cfg.activity = await load_context(cfg)
     log.info(
-        "Nouvelle session : %s %s/%s — mémoire : %s cours, %s skill(s)",
+        "Nouvelle session : %s %s/%s — mémoire : %s cours, %s skill(s), %s texte(s) lu(s), exercices : %s",
         cfg.teacher, cfg.lang, cfg.level, (cfg.memory or {}).get("lessons_count", 0), len(cfg.skills),
+        len(cfg.activity.get("readings", [])), cfg.activity.get("exercises_status"),
     )
 
     tts = make_tts(cfg)
@@ -199,7 +200,10 @@ async def entrypoint(ctx: JobContext) -> None:
 
     async def _on_shutdown() -> None:
         # Le prof met son carnet à jour avant de partir (compté dans le coût du cours).
-        tracker.aux_llm_usd += await update_memory(cfg, cfg.memory, transcript)
+        memory_cost, _ = await asyncio.gather(
+            update_memory(cfg, cfg.memory, transcript), record_vocabulary_use(cfg, transcript)
+        )
+        tracker.aux_llm_usd += memory_cost
         tracker.log_summary()
         if cfg.user_id:
             snap = tracker.snapshot()

@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { authHeaders, supabase } from './auth';
 import { CATEGORY_LABELS } from './categories';
+import { useStudyTime } from './studyTime';
 
 type Exercise = {
   type: 'fill_blank' | 'transform' | 'translate';
@@ -12,6 +13,7 @@ type Exercise = {
   explanation: string;
 };
 type Verdict = { correct: boolean; feedback: string };
+type Mistake = { prompt: string; answer: string; expected: string };
 
 const TYPE_LABELS: Record<Exercise['type'], string> = {
   fill_blank: 'Texte à trous',
@@ -33,6 +35,7 @@ async function post<T>(url: string, body: unknown): Promise<T> {
 type Props = { lang: string; accent: string; langLabel: string; native: string; onBack: () => void };
 
 export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Props) {
+  useStudyTime('exercises', lang);
   const [exercises, setExercises] = useState<Exercise[] | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -41,6 +44,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [checking, setChecking] = useState(false);
   const [score, setScore] = useState(0);
+  const [mistakes, setMistakes] = useState<Mistake[]>([]); // le prof en reparlera au prochain cours
   const [round, setRound] = useState(0);
 
   useEffect(() => {
@@ -62,7 +66,13 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
   // Score enregistré à la fin de la série (table exercise_sessions).
   useEffect(() => {
     if (!done || !exercises || !supabase) return;
-    void supabase.from('exercise_sessions').insert({ lang, score, total: exercises.length, categories });
+    const db = supabase;
+    const row = { lang, score, total: exercises.length, categories };
+    void (async () => {
+      const { error: e } = await db.from('exercise_sessions').insert({ ...row, mistakes });
+      // Colonne « mistakes » absente (script 006 pas encore exécuté) : on garde au moins le score.
+      if (e) await db.from('exercise_sessions').insert(row);
+    })();
   }, [done]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const restart = () => {
@@ -70,6 +80,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
     setError(null);
     setIndex(0);
     setScore(0);
+    setMistakes([]);
     setAnswer('');
     setVerdict(null);
     setRound((r) => r + 1);
@@ -82,6 +93,10 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
       const v = await post<Verdict>('/api/exercises/check', { lang, accent, native, exercise: exercises[index], answer });
       setVerdict(v);
       if (v.correct) setScore((s) => s + 1);
+      else {
+        const ex = exercises[index];
+        setMistakes((m) => [...m, { prompt: ex.prompt.slice(0, 200), answer: answer.slice(0, 200), expected: ex.answer.slice(0, 200) }]);
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {

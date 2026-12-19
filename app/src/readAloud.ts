@@ -30,6 +30,17 @@ function playClip(el: HTMLAudioElement, url: string, onWake: (resolve: () => voi
   });
 }
 
+let shortClip: HTMLAudioElement | null = null;
+
+/** Fait dire un mot ou une phrase courte (un seul son à la fois). */
+export async function playText(params: VoiceParams, text: string): Promise<void> {
+  const url = await fetchAudio(params, text);
+  shortClip?.pause();
+  const el = (shortClip = new Audio(url));
+  el.onended = () => URL.revokeObjectURL(url);
+  await el.play();
+}
+
 export function useReadAloud(params: VoiceParams, paragraphs: string[]) {
   const [state, setState] = useState<ReadAloudState>(null);
   const [error, setError] = useState<string | null>(null);

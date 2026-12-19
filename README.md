@@ -10,7 +10,7 @@ l'appli complète. Il permet de parler avec un prof virtuel en comparant :
 |---|---|
 | Cerveau | Claude Haiku 4.5 · Mistral Small · Mistral Medium |
 | Voix | Azure Neural · ElevenLabs Flash |
-| Avatar | animé sur l'appareil (0 €/min) · vidéo réaliste Simli |
+| Avatar | vignette animée ou personnage 3D sur l’appareil (0 €/min) · vidéo réaliste Simli |
 | Transcription | Deepgram Nova-3 |
 
 Pendant le cours, un panneau affiche la **latence de réponse** et le **coût

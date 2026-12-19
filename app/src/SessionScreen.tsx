@@ -10,6 +10,7 @@ import {
   useTranscriptions,
   useVoiceAssistant,
 } from '@livekit/components-react';
+import { AnimatedPortrait } from './AnimatedPortrait';
 import { CATEGORY_LABELS } from './categories';
 import { LocalAudioTrack, RemoteAudioTrack, Room, RoomEvent } from 'livekit-client';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -154,6 +155,8 @@ function Classroom({
       <div className="stage">
         {videoTrack ? (
           <VideoTrack trackRef={videoTrack} className="avatar-video" />
+        ) : choice.avatar === 'portrait' ? (
+          <AnimatedPortrait teacher={choice.teacher} name={teacherById(choice.teacher).name} state={state} track={audioTrack?.publication?.track?.mediaStreamTrack} />
         ) : use3D ? (
           <TeacherAvatar3D
             audioTrack={audioTrack}

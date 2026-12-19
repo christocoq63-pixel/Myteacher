@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 // Portraits dessinés des profs (SVG, aucun fichier image à charger).
 // Chaque prof a son apparence : teint, coiffure, couleur de vêtement, accessoires.
 
@@ -61,9 +63,10 @@ function HairFront({ look }: { look: Look }) {
   }
 }
 
-export function TeacherPortrait({ id, size = 56 }: { id: string; size?: number }) {
+/** `live` ajoute la bouche ouverte, pilotée par AnimatedPortrait pendant le cours. */
+export function TeacherPortrait({ id, size = 56, live = false }: { id: string; size?: number; live?: boolean }) {
   const look = LOOKS[id] ?? FALLBACK;
-  const clip = `portrait-${id}`;
+  const clip = useId(); // le même prof peut être dessiné deux fois dans la page
   return (
     <svg className="teacher-portrait" width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
       <defs>
@@ -73,12 +76,13 @@ export function TeacherPortrait({ id, size = 56 }: { id: string; size?: number }
       </defs>
       <g clipPath={`url(#${clip})`}>
         <rect width="100" height="100" fill={look.bg} />
-        <HairBack look={look} />
+        <g className="head head-back"><HairBack look={look} /></g>
         {/* Épaules et cou */}
         <path d="M14 100 C16 80 30 74 50 74 C70 74 84 80 86 100 Z" fill={look.shirt} />
         <path d="M42 62 L58 62 L58 76 C54 80 46 80 42 76 Z" fill={look.skin} />
         <path d="M42 70 C46 73 54 73 58 70 L58 76 C54 79 46 79 42 76 Z" fill="#000" opacity="0.08" />
         {/* Visage et oreilles */}
+        <g className="head">
         <ellipse cx="30" cy="48" rx="4" ry="6" fill={look.skin} />
         <ellipse cx="70" cy="48" rx="4" ry="6" fill={look.skin} />
         <ellipse cx="50" cy="46" rx="20" ry="23" fill={look.skin} />
@@ -90,14 +94,26 @@ export function TeacherPortrait({ id, size = 56 }: { id: string; size?: number }
         )}
         <HairFront look={look} />
         {/* Sourcils, yeux, nez, bouche */}
-        <path d="M37 39 Q42 36 46 39" stroke={look.hair} strokeWidth="2" fill="none" strokeLinecap="round" />
-        <path d="M54 39 Q58 36 63 39" stroke={look.hair} strokeWidth="2" fill="none" strokeLinecap="round" />
-        <ellipse cx="42" cy="45" rx="2.4" ry="2.8" fill="#2a1d18" />
-        <ellipse cx="58" cy="45" rx="2.4" ry="2.8" fill="#2a1d18" />
-        <circle cx="42.8" cy="44" r="0.8" fill="#fff" />
-        <circle cx="58.8" cy="44" r="0.8" fill="#fff" />
+        <g className="brows" stroke={look.hair} strokeWidth="2" fill="none" strokeLinecap="round">
+          <path d="M37 39 Q42 36 46 39" />
+          <path d="M54 39 Q58 36 63 39" />
+        </g>
+        <g className="gaze">
+          <g className="eyes">
+            <ellipse cx="42" cy="45" rx="2.4" ry="2.8" fill="#2a1d18" />
+            <ellipse cx="58" cy="45" rx="2.4" ry="2.8" fill="#2a1d18" />
+            <circle cx="42.8" cy="44" r="0.8" fill="#fff" />
+            <circle cx="58.8" cy="44" r="0.8" fill="#fff" />
+          </g>
+        </g>
         <path d="M50 47 Q48 53 51 54" stroke="#000" strokeOpacity="0.2" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-        <path d="M43 58 Q50 63 57 58" stroke="#8a3b34" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        <path className="mouth-closed" d="M43 58 Q50 63 57 58" stroke={look.beard === 'full' ? '#d08a7c' : '#8a3b34'} strokeWidth="2.2" fill="none" strokeLinecap="round" />
+        {live && (
+          <g className="mouth-open" style={{ display: 'none' }}>
+            <path className="mouth-lips" fill="#6b2430" stroke={look.beard === 'full' ? '#d08a7c' : '#a34a42'} strokeWidth="1.4" strokeLinejoin="round" />
+            <rect className="mouth-teeth" rx="0.6" fill="#fff" />
+          </g>
+        )}
         <ellipse cx="36" cy="53" rx="3.5" ry="2" fill="#e8735a" opacity="0.18" />
         <ellipse cx="64" cy="53" rx="3.5" ry="2" fill="#e8735a" opacity="0.18" />
         {look.glasses && (
@@ -107,6 +123,7 @@ export function TeacherPortrait({ id, size = 56 }: { id: string; size?: number }
             <path d="M48 45 L52 45" />
           </g>
         )}
+        </g>
       </g>
     </svg>
   );

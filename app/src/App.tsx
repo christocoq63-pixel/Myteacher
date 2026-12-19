@@ -2,7 +2,6 @@ import type { Session } from '@supabase/supabase-js';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { authHeaders, fetchUsage, loadSettings, saveSettings, signOut, useSession, type Usage } from './auth';
 import { AdminScreen } from './AdminScreen';
-import { MemoryScreen } from './MemoryScreen';
 import { TEACHERS, accentsFor, teacherById, validAccent } from './catalog';
 import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
 import { LoginScreen } from './LoginScreen';
@@ -10,9 +9,20 @@ import { ExercisesScreen } from './ExercisesScreen';
 import { ReaderScreen } from './ReaderScreen';
 import { ScenariosScreen } from './ScenariosScreen';
 import { SessionScreen, type Reading } from './SessionScreen';
-import { TeacherPortrait } from './TeacherPortrait';
+import { TeacherPicker, loadUsedTeachers, type UsedTeacher } from './TeacherPicker';
+import { TranslatorScreen } from './TranslatorScreen';
+import { VocabularyScreen } from './VocabularyScreen';
 
 const STORAGE_KEY = 'prototype:choice';
+const PICKED = 'teacherPicked'; // enregistré avec les réglages : l'élève a déjà choisi son prof
+
+function locallyPicked(): boolean {
+  try {
+    return Boolean(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')[PICKED]);
+  } catch {
+    return false;
+  }
+}
 
 function normalize(raw: Partial<Choice> | null | undefined): Choice {
   const c: Choice = { ...DEFAULT_CHOICE };
@@ -44,20 +54,29 @@ function Home({ session }: { session: Session }) {
   const [inSession, setInSession] = useState(false);
   const [inExercises, setInExercises] = useState(false);
   const [inReader, setInReader] = useState(false);
-  const [inMemory, setInMemory] = useState(false);
   const [inAdmin, setInAdmin] = useState(false);
+  const [inVocabulary, setInVocabulary] = useState(false);
+  const [inTranslator, setInTranslator] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [inScenarios, setInScenarios] = useState(false);
   const [scenario, setScenario] = useState(''); // '' = conversation libre
   const [reading, setReading] = useState<Reading | null>(null); // texte dont on discute
   const [usage, setUsage] = useState<Usage | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
+  const [usedTeachers, setUsedTeachers] = useState<UsedTeacher[]>([]);
+  const [picked, setPicked] = useState<boolean | null>(() => locallyPicked() || null); // null = pas encore su
+  const [choosing, setChoosing] = useState(false); // « Changer de prof » ouvert
   const saveTimer = useRef<number | undefined>(undefined);
 
   // Réglages mémorisés dans le compte (suivent l'élève d'un appareil à l'autre).
   useEffect(() => {
-    loadSettings(userId).then((saved) => {
-      if (saved && Object.keys(saved).length) setChoice(normalize(saved));
+    void Promise.all([loadSettings(userId).catch(() => null), loadUsedTeachers().catch(() => [])]).then(([saved, used]) => {
+      const has = saved && Object.keys(saved).length > 0;
+      if (has) setChoice(normalize(saved));
+      // Compte sans réglages : on repart du dernier prof utilisé.
+      else if (used.length) setChoice((c) => normalize({ ...c, teacher: used[0].id }));
+      setUsedTeachers(used);
+      setPicked((p) => p || used.length > 0 || Boolean(has && PICKED in saved));
     });
   }, [userId]);
 
@@ -85,10 +104,16 @@ function Home({ session }: { session: Session }) {
 
   const update = (key: keyof Choice, value: string) => {
     const next = normalize({ ...choice, [key]: value }); // nouvelle langue → accent valide
+    const stored = picked || key === 'teacher' ? { ...next, [PICKED]: '1' } : next;
     setChoice(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
     window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => void saveSettings(userId, next), 800);
+    saveTimer.current = window.setTimeout(() => void saveSettings(userId, stored), 800);
+  };
+  const pickTeacher = (id: string) => {
+    update('teacher', id);
+    setPicked(true);
+    setChoosing(false);
   };
 
   if (inSession) {
@@ -102,7 +127,11 @@ function Home({ session }: { session: Session }) {
           setInSession(false);
           setScenario('');
           setReading(null); // retour à la lecture si on en venait
-          window.setTimeout(refreshUsage, 1500); // le prof enregistre la séance en partant
+          setPicked(true); // commencer un cours, c'est aussi choisir ce prof
+          window.setTimeout(() => {
+            refreshUsage(); // le prof enregistre la séance en partant
+            void loadUsedTeachers().then(setUsedTeachers);
+          }, 1500);
         }}
       />
     );
@@ -145,8 +174,27 @@ function Home({ session }: { session: Session }) {
       />
     );
   }
-  if (inMemory) return <MemoryScreen onBack={() => setInMemory(false)} />;
-  if (inAdmin) return <AdminScreen onBack={() => setInAdmin(false)} />;
+  const voice = { lang: choice.lang, accent: choice.accent, teacher: choice.teacher, tts: choice.tts, speed: choice.speed };
+  if (inVocabulary) {
+    return (
+      <VocabularyScreen
+        langLabel={langLabel}
+        level={choice.level}
+        levelLabel={OPTIONS.level.options.find((o) => o.value === choice.level)?.label ?? choice.level}
+        native={choice.native}
+        teacherName={teacherById(choice.teacher).name}
+        voice={voice}
+        canTalk={!blocked}
+        onTalk={() => {
+          setInVocabulary(false);
+          setInSession(true);
+        }}
+        onBack={() => setInVocabulary(false)}
+      />
+    );
+  }
+  if (inTranslator) return <TranslatorScreen langLabel={langLabel} native={choice.native} voice={voice} onBack={() => setInTranslator(false)} />;
+  if (inAdmin) return <AdminScreen onBack={() => { setInAdmin(false); refreshUsage(); }} />;
   if (inExercises) {
     return (
       <ExercisesScreen
@@ -167,26 +215,11 @@ function Home({ session }: { session: Session }) {
       </header>
       <h1>MyTeacher <small>prototype</small></h1>
       <UsageBanner usage={usage} blocked={blocked} />
-      <p className="lead">Choisis ton prof et ta langue, puis parle avec lui.</p>
+      {picked === false && <p className="lead">Choisis ton prof et ta langue, puis parle avec lui.</p>}
 
-      <fieldset className="field">
-        <legend>Ton prof</legend>
-        <div className="teachers">
-          {TEACHERS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              className={choice.teacher === t.id ? `teacher-card ${t.gender} selected` : `teacher-card ${t.gender}`}
-              onClick={() => update('teacher', t.id)}
-              aria-pressed={choice.teacher === t.id}
-            >
-              <TeacherPortrait id={t.id} size={60} />
-              <span className="teacher-name">{t.name}</span>
-              <small>{t.gender === 'female' ? 'voix féminine' : 'voix masculine'}</small>
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      {picked !== null && (
+        <TeacherPicker selected={choice.teacher} used={usedTeachers} open={!picked || choosing} onOpen={() => setChoosing(true)} onPick={pickTeacher} />
+      )}
 
       {(Object.keys(OPTIONS) as (keyof typeof OPTIONS)[]).map((key) => (
         <Fragment key={key}>
@@ -234,6 +267,9 @@ function Home({ session }: { session: Session }) {
       <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInScenarios(true)}>
         🎭 Mises en situation en {langLabel.toLowerCase()}
       </button>
+      <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInVocabulary(true)}>
+        🧠 Vocabulaire et expressions en {langLabel.toLowerCase()}
+      </button>
       {choice.lang !== 'mfe' && (
         <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInExercises(true)}>
           📝 Exercices sur mes fautes en {langLabel.toLowerCase()}
@@ -244,12 +280,14 @@ function Home({ session }: { session: Session }) {
           📖 Lire de vrais textes en {langLabel.toLowerCase()}
         </button>
       )}
-      <button className="secondary" onClick={() => setInMemory(true)}>
-        🧠 Ce que mes profs savent de moi
-      </button>
+      {choice.lang !== choice.native && (
+        <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInTranslator(true)}>
+          🌍 Traducteur
+        </button>
+      )}
       {isAdmin && (
         <button className="secondary" onClick={() => setInAdmin(true)}>
-          ⚙️ Administration : skills des profs
+          ⚙️ Administration
         </button>
       )}
     </main>
