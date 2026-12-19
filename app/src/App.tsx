@@ -89,7 +89,9 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   const [blocked, setBlocked] = useState<string | null>(null);
   const [usedTeachers, setUsedTeachers] = useState<UsedTeacher[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const courses = readCourses(prefs, usedTeachers.length > 0); // 2 au plus : une langue, un prof
+  const [second, setSecond] = useState<boolean | null>(null); // option « 2e prof », accordée par l'administrateur ; null = pas encore su
+  const allCourses = readCourses(prefs, usedTeachers.length > 0); // 2 au plus : une langue, un prof
+  const courses = second === false ? allCourses.slice(0, 1) : allCourses; // sans l'option, la 2e langue est en pause
   const picked = courses.length > 0 || (loaded ? false : null); // null = pas encore su
   const [draft, setDraft] = useState<Choice | null>(null); // nouveau cours pas encore validé
   const [levels, setLevels] = useState<Assessment[] | null>(null); // null = inconnu : on ne propose pas d'office
@@ -123,6 +125,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     fetchUsage()
       .then((r) => {
         setUsage(r.usage);
+        if (r.second_teacher !== undefined) setSecond(r.second_teacher);
         setBlocked(r.blocked ?? null);
       })
       .catch((e) => setBlocked(e instanceof Error ? e.message : String(e)));
@@ -165,14 +168,18 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     }
     // Autre prof, même langue.
     const next = applyChanges(prefs, { teacher: id, lang: choice.lang }, levelFor);
-    save(withCourses(next, courses.map((c) => (c.lang === choice.lang ? { ...c, teacher: id } : c))));
+    save(withCourses(next, allCourses.map((c) => (c.lang === choice.lang ? { ...c, teacher: id } : c))));
     if (id !== choice.teacher) setInProfile(true);
   };
   const confirmDraft = ({ lang, teacher, accent, tts, avatar, speed }: Choice) => {
-    save(withCourses(applyChanges(prefs, { lang, teacher, accent, tts, avatar, speed }, levelFor), [...courses, { lang, teacher }]));
+    save(withCourses(applyChanges(prefs, { lang, teacher, accent, tts, avatar, speed }, levelFor), [...allCourses, { lang, teacher }]));
     setDraft(null);
   };
   const switchTo = ({ lang, teacher }: Course) => updateAll({ lang, teacher });
+  // L'option vient d'être retirée alors que l'élève était dans sa 2e langue : retour à la première.
+  useEffect(() => {
+    if (loaded && second === false && courses.length && !courses.some((c) => c.lang === choice.lang)) switchTo(courses[0]);
+  });
 
   // Première connexion : l'entretien de niveau est proposé avant l'accueil.
   if (inInterview || (levels?.length === 0 && picked !== null && usage && !blocked && !interviewSkipped && !inSession)) {
@@ -338,7 +345,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
         </p>
         {blocked && <div className="card warn">{blocked}</div>}
         <TeacherPicker selected={picked && choosing !== 'add' ? choice.teacher : ''} used={usedTeachers}
-          exclude={choosing === 'add' ? choice.teacher : other?.teacher} onPick={pickTeacher} />
+          exclude={choosing === 'add' ? choice.teacher : allCourses.find((c) => c.lang !== choice.lang)?.teacher} onPick={pickTeacher} />
       </main>
     );
   }
@@ -357,9 +364,8 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   if (choice.lang !== 'mfe') tile('errors', 'pen', 'Mes erreurs', 'Exercices de tes cours', () => setInExercises(true));
   if (choice.lang !== 'mfe') tile('reading', 'book', 'Lecture', 'Vrais articles', () => setInReader(true));
   if (choice.lang !== choice.native) tile('translator', 'translate', 'Traducteur', 'À l’oral ou à l’écrit', () => setInTranslator(true));
-  if (courses.length > 0 && courses.length < MAX_COURSES) tile('course', 'user', 'Ajouter un 2e prof', 'Pour une autre langue', () => setChoosing('add'), true);
+  if (second && courses.length > 0 && courses.length < MAX_COURSES) tile('course', 'user', 'Ajouter un 2e prof', 'Pour une autre langue', () => setChoosing('add'), true);
   if (plan) tile('plan', 'calendar', 'Mon planning', 'Jours et heure', () => setInPlan(true), true);
-  if (!installed) tile('install', 'download', 'Installer l’appli', 'PC et téléphone', () => setInInstall(true), true);
   if (isAdmin) tile('admin', 'gear', 'Adminis\u00adtration', 'Élèves et réglages', () => setInAdmin(true), true);
 
   return (
@@ -373,6 +379,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       usage={usage}
       blocked={blocked}
       tiles={tiles}
+      onInstall={installed ? undefined : () => setInInstall(true)}
       onStart={() => setInSession(true)}
       onPlan={() => setInPlan(true)}
       onAccount={() => setInAccount(true)}

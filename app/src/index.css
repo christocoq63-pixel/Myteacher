@@ -388,7 +388,7 @@ button.secondary { min-height: 48px; border: 0; background: var(--tile); color: 
 .home-face .hero > header { display: flex; justify-content: space-between; align-items: center; }
 .home-face .round { background: #fff; }
 .home-face h1 { position: relative; z-index: 1; margin: 20px 0 0; font-size: clamp(2rem, 10vw, 2.5rem); line-height: 1.02; letter-spacing: -0.035em; font-weight: 800; }
-.home-face .hero .teacher-portrait { position: absolute; right: -2px; bottom: 0; width: 266px; }
+.home-face .hero .teacher-portrait { position: absolute; right: -2px; bottom: 0; width: min(266px, 100% - 138px); }
 .home-face .hero-teacher { position: relative; margin-top: auto; width: 124px; }
 .home-body { padding: 18px 20px 28px; display: grid; gap: 18px; }
 @media (min-width: 860px) {
@@ -593,3 +593,7 @@ button.secondary { min-height: 48px; border: 0; background: var(--tile); color: 
 .invite-send .secondary { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; border-radius: var(--r); background: var(--tile); color: var(--ink); font-weight: 600; }
 .course-list { list-style: none; padding: 0; margin: 0; }
 .course-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.second-teacher { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.install-top { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid currentColor; border-radius: 20px; background: none; color: inherit; font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+.day-head .install-top { justify-self: start; align-self: flex-start; }
+@media (max-width: 480px) { .home-editorial .install-top + .brand-name { display: none; } }

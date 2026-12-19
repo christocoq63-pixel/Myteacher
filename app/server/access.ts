@@ -63,6 +63,30 @@ export async function fetchUsage(cfg: AccessEnv, userId: string): Promise<Usage 
   return rows[0] ?? null;
 }
 
+/** Option « 2e prof » (deuxième langue), accordée par l'administrateur. Illisible : pas accordée. */
+export async function hasSecondTeacher(cfg: AccessEnv, userId: string): Promise<boolean> {
+  const res = await fetch(`${cfg.supabaseUrl}/rest/v1/entitlements?user_id=eq.${userId}&select=second_teacher`, {
+    headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}` },
+  });
+  return res.ok && ((await res.json()) as { second_teacher: boolean }[])[0]?.second_teacher === true;
+}
+
+/** Sans l'option « 2e prof », les cours se font dans la première langue choisie. */
+export async function canStudy(cfg: AccessEnv, userId: string, lang: string): Promise<boolean> {
+  if (await hasSecondTeacher(cfg, userId)) return true;
+  const res = await fetch(`${cfg.supabaseUrl}/rest/v1/profiles?id=eq.${userId}&select=settings`, {
+    headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}` },
+  });
+  if (!res.ok) throw new Error(`profiles HTTP ${res.status}`);
+  const settings = ((await res.json()) as { settings: Record<string, unknown> | null }[])[0]?.settings;
+  try {
+    const first = JSON.parse(String(settings?.courses ?? '[]'))?.[0]?.lang;
+    return typeof first !== 'string' || first === lang; // pas encore de langue validée : libre
+  } catch {
+    return true;
+  }
+}
+
 export async function checkAccess(cfg: AccessEnv, authHeader: string | undefined): Promise<AccessResult> {
   const userId = await verifyUser(cfg, authHeader);
   if (!userId) return { ok: false, status: 401, error: 'Connecte-toi pour commencer un cours.' };

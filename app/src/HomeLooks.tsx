@@ -19,6 +19,7 @@ export type HomeProps = {
   usage: Usage | null;
   blocked: string | null;
   tiles: HomeTile[];
+  onInstall?: () => void; // absent : l'appli est déjà installée
   onStart: () => void;
   onPlan: () => void;
   onAccount: () => void;
@@ -42,6 +43,7 @@ function Face(p: HomeProps) {
     <main className="home home-face">
       <section className="hero">
         <header>
+          <InstallButton {...p} />
           <b className="brand-name">MyTeacher</b>
           <button className="round" aria-label="Mon compte" onClick={p.onAccount}><Icon name="user" size={20} /></button>
         </header>
@@ -81,6 +83,7 @@ function Parcours(p: HomeProps) {
   return (
     <main className="home home-parcours">
       <header className="day-head">
+        <InstallButton {...p} />
         <div>
           <h1>Salut{p.firstName && ` ${p.firstName}`}</h1>
           {p.usage && !p.blocked && <span>{Math.floor(p.usage.minutes_left)} min restantes</span>}
@@ -162,6 +165,7 @@ function Editorial(p: HomeProps) {
   return (
     <main className="home home-editorial">
       <header>
+        <InstallButton {...p} />
         <b className="brand-name">MyTeacher</b>
         <button className="plain" onClick={p.onAccount}>Mon compte</button>
       </header>
@@ -194,6 +198,11 @@ function TeacherLines({ teacher, teaches, lessons, onProfile, onSwitch }: HomePr
       <button onClick={onSwitch}>Changer de prof</button>
     </>
   );
+}
+
+/** En haut à gauche de l'accueil, tant que l'appli n'est pas installée. */
+function InstallButton({ onInstall }: HomeProps) {
+  return onInstall ? <button className="install-top" onClick={onInstall}><Icon name="download" size={18} width={2} />Installer l’appli</button> : null;
 }
 
 function StartButton({ blocked, onStart }: HomeProps) {

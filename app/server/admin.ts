@@ -11,7 +11,7 @@
 // Les skills sont lues et écrites avec la clé service_role, jamais depuis le navigateur.
 
 import catalog from '../../shared/teachers.json' with { type: 'json' };
-import { type AccessEnv, fetchUsage, verifyUser } from './access.ts';
+import { type AccessEnv, fetchUsage, hasSecondTeacher, verifyUser } from './access.ts';
 import { BRAINS } from './token.ts';
 
 const TEACHER_IDS = catalog.teachers.map((t) => t.id);
@@ -150,7 +150,7 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
   const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
   type Lesson = { started_at: string; seconds: number; cost_usd: number | null; config: { teacher?: string; lang?: string; interview?: boolean } | null };
   type Skill = { id: number; title: string; instructions: string; teacher: string | null; lang: string | null };
-  const [details, lessons, study, notebooks, skills, exercises, readings, results, words, errors, levels, plans, appointments, profiles] = await Promise.all([
+  const [details, lessons, study, notebooks, skills, exercises, readings, results, words, errors, levels, plans, appointments, profiles, second] = await Promise.all([
     readAll(cfg, `student_details?${mine}&select=*&order=user_id`),
     readAll<Lesson>(cfg, `lesson_sessions?${mine}&select=started_at,seconds,cost_usd,config&order=started_at.desc`),
     readAll(cfg, `study_time?${mine}&select=ended_at,seconds,activity&order=ended_at.desc`),
@@ -166,6 +166,7 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
     readAll(cfg, `study_plans?${mine}&select=days,at_time,minutes,timezone,reminder,teacher&order=user_id`),
     readAll(cfg, `appointments?${mine}&status=neq.cancelled&select=starts_at,status,reminder&order=starts_at.desc`, 1000),
     readAll<{ settings: Record<string, unknown> }>(cfg, `profiles?id=eq.${userId}&select=settings&order=id`, 1),
+    hasSecondTeacher(cfg, userId),
   ]);
   // Skills qui s'appliquent : celles des profs et des langues que l'élève a déjà choisis.
   const teachers = new Set([...lessons.map((l) => l.config?.teacher), ...notebooks.map((n) => n.teacher)]);
@@ -177,6 +178,7 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
     body: {
       details: details[0] ?? null,
       courses: coursesOf(profiles[0]?.settings),
+      second_teacher: second,
       lessons: lessons.map(({ config, ...l }) => ({ ...l, teacher: config?.teacher ?? null, lang: config?.lang ?? null, interview: config?.interview === true })),
       levels,
       plan: plans[0] ?? null,
@@ -257,6 +259,21 @@ async function releaseLanguage(cfg: AccessEnv, userId: string, lang: unknown): P
   return done.ok ? { status: 200, body: { courses } } : { status: 502, body: { error: 'Modification impossible pour le moment.' } };
 }
 
+/** Option « 2e prof » : oui ou non. À « non », une 2e langue déjà choisie est mise en pause, pas effacée. */
+async function setSecondTeacher(cfg: AccessEnv, userId: string, on: unknown): Promise<AdminResult> {
+  if (typeof on !== 'boolean') return { status: 400, body: { error: 'Choisis oui ou non.' } };
+  const res = await rest(cfg, `entitlements?user_id=eq.${userId}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=representation' },
+    body: JSON.stringify({ second_teacher: on }),
+  });
+  if (!res.ok) {
+    console.error('2e prof', res.status);
+    return { status: 502, body: { error: 'Modification impossible (le script 015 a-t-il été exécuté ?).' } };
+  }
+  return ((await res.json()) as unknown[]).length ? { status: 200, body: { second_teacher: on } } : { status: 404, body: { error: 'Élève introuvable.' } };
+}
+
 const intIn = (v: unknown, max: number): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
 
@@ -307,6 +324,10 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
   if (body.action === 'release') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
     return releaseLanguage(cfg, body.user_id, body.lang);
+  }
+  if (body.action === 'second_teacher') {
+    if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
+    return setSecondTeacher(cfg, body.user_id, body.on);
   }
   if (body.action !== 'extend') return { status: 400, body: { error: 'Action inconnue.' } };
 

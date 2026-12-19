@@ -5,7 +5,7 @@
 // Les clés restent côté serveur ; le navigateur ne reçoit que le jeton.
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { accessEnvFrom, checkAccess } from './access.ts';
+import { accessEnvFrom, canStudy, checkAccess, hasSecondTeacher } from './access.ts';
 import { adminMe, adminMemory, adminSettings, adminSkills, adminStudents, teacherBrain } from './admin.ts';
 import { checkAnswer, generateExercises } from './exercises.ts';
 import { explainWord, getArticle, simplify } from './reader.ts';
@@ -178,7 +178,7 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     if (!access) return send(500, missingSupabase);
     try {
       const result = await checkAccess(access, req.headers.authorization);
-      if (result.ok) return send(200, { usage: result.usage });
+      if (result.ok) return send(200, { usage: result.usage, second_teacher: await hasSecondTeacher(access, result.userId) });
       if (result.status === 401) return send(401, { error: result.error });
       return send(200, { usage: result.usage ?? null, blocked: result.error });
     } catch (e) {
@@ -211,6 +211,13 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     }
     if (!result.ok) return send(result.status, { error: result.error, usage: result.usage });
     const choice = sanitizeChoice(parsed);
+    try {
+      if (!(await canStudy(access, result.userId, choice.lang))) {
+        return send(403, { error: 'Ton compte comprend une seule langue. L’option « 2e prof » n’est pas active.' });
+      }
+    } catch (e) {
+      return send(502, { error: `Supabase injoignable : ${e instanceof Error ? e.message : e}` });
+    }
     const identity = `eleve-${result.userId.slice(0, 8)}-${crypto.randomUUID().slice(0, 4)}`;
     const jwt = await createSessionToken(
       choice,

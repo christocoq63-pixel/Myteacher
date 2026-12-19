@@ -13,6 +13,7 @@ import { type DayWork, WorkChart } from './WorkChart';
 type Notebook = { teacher: string; summary: string; facts: string[]; last_topics: string; follow_up: string; lessons_count: number; last_lesson_at: string | null; journal?: { at: string; topics: string; notes?: { time: string; text: string }[] }[] };
 type Detail = {
   courses: { lang: string; teacher: string }[];
+  second_teacher: boolean;
   details: StudentDetails | null;
   lessons: { started_at: string; seconds: number; cost_usd: number | null; teacher: string | null; lang: string | null; interview?: boolean }[];
   plan: { days: number[]; at_time: string; minutes: number; timezone: string; reminder: string; teacher: string } | null;
@@ -86,6 +87,16 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
     }
   };
 
+  const allowSecond = async (on: boolean) => {
+    setError(null);
+    try {
+      const r = await adminCall<Pick<Detail, 'second_teacher'>>('students', { action: 'second_teacher', user_id: userId, on });
+      setDetail((d) => d && { ...d, ...r });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const total = detail ? detail.lessons.reduce((n, l) => n + l.seconds, 0) + detail.study.reduce((n, s) => n + s.seconds, 0) : 0;
   const cost = detail?.lessons.reduce((n, l) => n + (Number(l.cost_usd) || 0), 0) ?? 0;
 
@@ -98,19 +109,27 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
       {!detail && !error && <p className="card">Chargement…</p>}
       {detail && (
         <>
-          {detail.courses.length > 0 && (
             <section className="card memory-card">
               <h2>Langues et profs</h2>
+              <div className="second-teacher">
+                <span id="second-teacher">Option 2e prof (une 2e langue)</span>
+                <div className="chips" role="group" aria-labelledby="second-teacher">
+                  {[true, false].map((on) => (
+                    <button key={String(on)} className={detail.second_teacher === on ? 'chip selected' : 'chip'} aria-pressed={detail.second_teacher === on}
+                      onClick={() => void allowSecond(on)}>{on ? 'Oui' : 'Non'}</button>
+                  ))}
+                </div>
+              </div>
+              {detail.courses.length === 0 && <p className="muted">Pas encore de langue choisie.</p>}
               <ul className="course-list">
-                {detail.courses.map((c) => (
+                {detail.courses.map((c, i) => (
                   <li key={c.lang}>
-                    <span><b>{langLabel(c.lang)}</b> avec {teacherById(c.teacher).name}</span>
+                    <span><b>{langLabel(c.lang)}</b> avec {teacherById(c.teacher).name}{i > 0 && !detail.second_teacher && <span className="muted"> · en pause</span>}</span>
                     <button className="link danger-link" onClick={() => void release(c.lang)}>Retirer cette langue</button>
                   </li>
                 ))}
               </ul>
             </section>
-          )}
           <section className="card memory-card">
             <h2>Fiche</h2>
             <p><a href={`mailto:${student.email}`}>{student.email}</a></p>

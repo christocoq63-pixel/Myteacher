@@ -129,7 +129,7 @@ export type Usage = {
   minutes_left: number;
 };
 
-export async function fetchUsage(): Promise<{ usage: Usage | null; blocked?: string }> {
+export async function fetchUsage(): Promise<{ usage: Usage | null; blocked?: string; second_teacher?: boolean }> {
   const res = await fetch('/api/usage', { headers: await authHeaders() });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
