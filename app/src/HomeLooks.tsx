@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { Usage } from './auth';
 import type { Teacher } from './catalog';
 import { Icon, type IconName } from './Icon';
+import { INTERVIEW_MINUTES } from './levels';
 import { DAYS, type PlanView, rhythm, whenLabel } from './studyPlan';
 import { TeacherPortrait } from './TeacherPortrait';
 import type { LookId } from './theme';
@@ -18,6 +19,7 @@ export type HomeProps = {
   plan: PlanView | null;
   usage: Usage | null;
   blocked: string | null;
+  locked: boolean; // entretien de niveau pas encore fait : tout le menu y mène
   tiles: HomeTile[];
   onInstall?: () => void; // absent : l'appli est déjà installée
   onStart: () => void;
@@ -53,6 +55,7 @@ function Face(p: HomeProps) {
       </section>
       <div className="home-body">
         {p.blocked && <div className="card warn">{p.blocked}</div>}
+        <LockedNote {...p} />
         <StartButton {...p} />
         {p.plan && <NextLesson plan={p.plan} onPlan={p.onPlan} />}
         <Tiles tiles={p.tiles} />
@@ -78,7 +81,8 @@ function Parcours(p: HomeProps) {
     { tile: undefined, title: 'lesson', done: week?.lessonDays.includes(today) },
     { tile: tile('errors'), title: 'Corriger tes erreurs', done: week?.exercisesToday },
     { tile: tile('reading'), title: 'Lire un vrai texte', done: false },
-  ].filter((s) => s.tile || s.title === 'lesson');
+  ].filter((s) => s.title === 'lesson' || (s.tile && !(p.locked && s.tile.id === 'level')));
+  if (p.locked) steps.sort((a, b) => Number(Boolean(a.tile)) - Number(Boolean(b.tile))); // l'entretien d'abord
 
   return (
     <main className="home home-parcours">
@@ -103,6 +107,7 @@ function Parcours(p: HomeProps) {
 
       <div className="home-body">
         {p.blocked && <div className="card warn">{p.blocked}</div>}
+        <LockedNote {...p} />
         {tab === 'today' ? (
           <>
             <h2>Ton parcours d’aujourd’hui</h2>
@@ -124,7 +129,7 @@ function Parcours(p: HomeProps) {
                     <span className="dot">{s.done && <Icon name="check" size={18} width={2.6} />}</span>
                     <section className="lesson-card">
                       {p.teacher && <TeacherPortrait id={p.teacher.id} shape="bust" />}
-                      <b>Parler avec {p.teacher?.name ?? 'ton prof'}</b>
+                      <b>{p.locked ? 'Ton entretien' : 'Parler'} avec {p.teacher?.name ?? 'ton prof'}</b>
                       <p>{p.teaches.join(', ')}</p>
                       {p.plan?.next && <p>{nextLabel(p.plan)}</p>}
                       <button className="pill" disabled={Boolean(p.blocked)} onClick={p.onStart}>{s.done ? 'Parler encore' : 'Commencer'}</button>
@@ -177,6 +182,7 @@ function Editorial(p: HomeProps) {
       </section>
       <StartButton {...p} />
       {p.blocked && <div className="card warn">{p.blocked}</div>}
+        <LockedNote {...p} />
       <nav className="index" aria-label="S’entraîner">
         {p.tiles.map((t) => (
           <button key={t.id} disabled={t.off} onClick={t.onClick}><span>{t.label}</span><small>{t.hint}</small></button>
@@ -205,8 +211,13 @@ function InstallButton({ onInstall }: HomeProps) {
   return onInstall ? <button className="install-top" onClick={onInstall}><Icon name="download" size={18} width={2} />Installer l’appli</button> : null;
 }
 
-function StartButton({ blocked, onStart }: HomeProps) {
-  return <button className="start go" disabled={Boolean(blocked)} onClick={onStart}>Commencer le cours <Icon name="arrow" width={2.2} /></button>;
+function LockedNote({ locked, blocked }: HomeProps) {
+  if (!locked || blocked) return null;
+  return <p className="locked-note" role="note">Commence par ton entretien de {INTERVIEW_MINUTES} minutes. Le menu s’ouvrira ensuite.</p>;
+}
+
+function StartButton({ blocked, locked, onStart }: HomeProps) {
+  return <button className="start go" disabled={Boolean(blocked)} onClick={onStart}>{locked ? 'Commencer l’entretien' : 'Commencer le cours'} <Icon name="arrow" width={2.2} /></button>;
 }
 
 function NextLesson({ plan, onPlan }: { plan: PlanView; onPlan: () => void }) {

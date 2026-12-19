@@ -108,7 +108,7 @@ class SessionConfig:
     accent: str = ""  # vide → premier accent de la langue
     speed: float = 1.0  # vitesse de la voix du prof
     scenario: str = ""  # vide → conversation libre ; sinon id de shared/scenarios.json
-    interview: bool = False  # entretien de niveau (3 min) au lieu d'un cours
+    interview: bool = False  # entretien de niveau (7 min) au lieu d'un cours
     timezone: str = ""  # fuseau horaire du navigateur, pour les rendez-vous
     reading_title: str = ""  # texte lu dans « Lecture » dont l'élève veut discuter
     reading_text: str = ""

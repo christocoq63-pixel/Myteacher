@@ -14,6 +14,9 @@ export type Assessment = {
 
 export const LEVEL_LABELS: Record<Assessment['level'], string> = { beginner: 'Débutant', intermediate: 'Intermédiaire', advanced: 'Avancé' };
 
+/** Durée de l'entretien, en minutes (même durée dans agent/interview.py). */
+export const INTERVIEW_MINUTES = 7;
+
 /** Le créole est transcrit comme du français : son niveau ne peut pas être jugé. */
 export const canInterview = (lang: string) => lang !== 'mfe';
 

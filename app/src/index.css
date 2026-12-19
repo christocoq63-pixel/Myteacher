@@ -597,3 +597,5 @@ button.secondary { min-height: 48px; border: 0; background: var(--tile); color: 
 .install-top { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid currentColor; border-radius: 20px; background: none; color: inherit; font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
 .day-head .install-top { justify-self: start; align-self: flex-start; }
 @media (max-width: 480px) { .home-editorial .install-top + .brand-name { display: none; } }
+.locked-note { margin: 0; padding: 12px 14px; border-radius: var(--r); background: var(--soft); color: var(--ink); font-weight: 600; font-size: 0.95rem; }
+.home-editorial .locked-note { margin: 16px 24px 0; }

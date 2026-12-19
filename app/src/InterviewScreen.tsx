@@ -1,4 +1,4 @@
-// Entretien de niveau : 3 minutes de conversation, puis le niveau conseillé.
+// Entretien de niveau : 7 minutes de conversation, puis le niveau conseillé.
 // Le texte du prof n'est pas affiché : on veut savoir ce que l'élève comprend à l'oreille.
 import { RoomAudioRenderer, RoomContext, StartAudio, useLocalParticipant, useVoiceAssistant } from '@livekit/components-react';
 import { Room, RoomEvent } from 'livekit-client';
@@ -8,14 +8,14 @@ import { authHeaders } from './auth';
 import { teacherById } from './catalog';
 import { OPTIONS, type Choice } from './choices';
 import { type PlanView, rhythm, timezone, whenLabel } from './studyPlan';
-import { type Assessment, canInterview, LEVEL_LABELS } from './levels';
+import { type Assessment, canInterview, INTERVIEW_MINUTES, LEVEL_LABELS } from './levels';
 import { MicButton, MicSelect, STATE_LABEL } from './SessionScreen';
 
-const SECONDS = 180;
+const SECONDS = INTERVIEW_MINUTES * 60;
 
 type Props = {
   choice: Choice;
-  /** Vrai à la première connexion (proposé d'office). */
+  /** Premier entretien : le menu s'ouvre une fois qu'il est fait. */
   first: boolean;
   /** L'élève a déjà choisi son prof. */
   hasTeacher: boolean;
@@ -89,9 +89,9 @@ export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, on
 
   return (
     <main className="setup interview">
-      {!first && <header className="account"><button className="ghost" onClick={onClose}>← Retour</button></header>}
+      <header className="account"><button className="ghost" onClick={onClose}>← Retour</button></header>
       <h1>{first ? 'Faisons connaissance' : 'Mon entretien de niveau'}</h1>
-      <p className="lead">Parle 3 minutes avec {teacher}. On saura ensuite à quel niveau commencer tes cours.</p>
+      <p className="lead">Parle {INTERVIEW_MINUTES} minutes avec {teacher}. On saura ensuite à quel niveau commencer tes cours{first && ', et tout le menu s’ouvrira'}.</p>
       {problem && <p className="card warn" role="alert">{problem}</p>}
       <label className="field">
         <span>Je veux apprendre</span>
@@ -119,7 +119,6 @@ export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, on
         Commencer l’entretien
       </button>
       {choice.lang === choice.native && <p className="form-error">Choisis une langue différente de la tienne.</p>}
-      {first && <button className="ghost" onClick={onClose}>Passer, je choisirai mon niveau</button>}
     </main>
   );
 }
@@ -156,7 +155,7 @@ function Live({ choice: current, teacher, onQuit, onFail, onResult, onPlan, onEn
       // Laisse le prof finir son au revoir, sans dépasser quelques secondes.
       window.setTimeout(() => end(() => {
         if (level) done.current.onEnd(level);
-        else if (data.status === 'insufficient') done.current.onFail('Je ne t’ai pas assez entendu pour trouver ton niveau. Vérifie ton micro et réessaie, ou choisis ton niveau toi-même dans « Mon compte ».');
+        else if (data.status === 'insufficient') done.current.onFail('Je ne t’ai pas assez entendu pour trouver ton niveau. Vérifie ton micro et réessaie.');
         else done.current.onFail('Ton niveau n’a pas pu être calculé. Réessaie dans un instant.');
       }), 2500);
     });

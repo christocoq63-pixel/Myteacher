@@ -10,7 +10,7 @@ import { OPTIONS, type Choice } from './choices';
 import { useInstalled } from './install';
 import { InstallScreen } from './InstallScreen';
 import { InterviewScreen } from './InterviewScreen';
-import { type Assessment, canInterview, loadAssessments } from './levels';
+import { type Assessment, canInterview, INTERVIEW_MINUTES, loadAssessments } from './levels';
 import { MAX_COURSES, applyChanges, loadLocalPrefs, readCourses, readPrefs, storeLocalPrefs, toSettings, withCourses, type Course, type Prefs } from './prefs';
 import { PlanScreen } from './PlanScreen';
 import { type PlanView, loadPlan } from './studyPlan';
@@ -95,12 +95,12 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   const picked = courses.length > 0 || (loaded ? false : null); // null = pas encore su
   const [draft, setDraft] = useState<Choice | null>(null); // nouveau cours pas encore validé
   const [levels, setLevels] = useState<Assessment[] | null>(null); // null = inconnu : on ne propose pas d'office
+  const [levelsReady, setLevelsReady] = useState(false);
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [inPlan, setInPlan] = useState(false);
   const [inInstall, setInInstall] = useState(false);
   const installed = useInstalled();
   const [inInterview, setInInterview] = useState(false);
-  const [interviewSkipped, setInterviewSkipped] = useState(() => localStorage.getItem(`interview:skipped:${userId}`) === '1');
   const [choosing, setChoosing] = useState<false | 'change' | 'add'>(false); // liste des profs ouverte
   const saveTimer = useRef<number | undefined>(undefined);
 
@@ -117,7 +117,10 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   }, [userId]);
 
   useEffect(() => {
-    void loadAssessments().then(setLevels);
+    void loadAssessments().then((l) => {
+      setLevels(l);
+      setLevelsReady(true);
+    });
     void loadPlan().then(setPlan);
   }, []);
 
@@ -181,12 +184,15 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     if (loaded && second === false && courses.length && !courses.some((c) => c.lang === choice.lang)) switchTo(courses[0]);
   });
 
-  // Première connexion : l'entretien de niveau est proposé avant l'accueil.
-  if (inInterview || (levels?.length === 0 && picked !== null && usage && !blocked && !interviewSkipped && !inSession)) {
+  // Nouvel élève : le menu est visible, mais tout mène à l'entretien tant qu'il n'est pas fait.
+  // Ceux qui ont déjà suivi des cours ne sont pas bloqués.
+  const locked = loaded && levels?.length === 0 && usedTeachers.length === 0;
+  const openInterview = () => setInInterview(true);
+  if (inInterview) {
     return (
       <InterviewScreen
         choice={choice}
-        first={!inInterview}
+        first={locked}
         hasTeacher={Boolean(picked)}
         langs={courses.map((c) => c.lang)}
         onChange={(changes) => {
@@ -195,7 +201,6 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
           else updateAll(changes);
         }}
         onResult={(a) => {
-          setInInterview(true); // reste sur le résultat
           setLevels((list) => [a, ...(list ?? [])]);
           updateAll({ level: a.level });
         }}
@@ -206,8 +211,6 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
           else setChoosing('change'); // il reste à choisir son prof
         }}
         onClose={() => {
-          localStorage.setItem(`interview:skipped:${userId}`, '1');
-          setInterviewSkipped(true);
           setInInterview(false);
           window.setTimeout(refreshUsage, 1500);
         }}
@@ -330,7 +333,8 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
 
   const account = <button className="round" aria-label="Mon compte" onClick={() => setInAccount(true)}><Icon name="user" size={20} /></button>;
   const other = courses.find((c) => c.lang !== choice.lang); // son autre cours
-  if (picked === false || choosing) {
+  if (!courses.length && !(loaded && levelsReady)) return <main className="setup"><p className="lead">Chargement…</p></main>;
+  if ((picked === false && !locked) || choosing) {
     return (
       <main className="setup">
         <header className="account">
@@ -356,9 +360,9 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   const off = Boolean(blocked);
   const tiles: HomeTile[] = [];
   const otherLang = OPTIONS.lang.options.find((o) => o.value === other?.lang)?.label;
-  const tile = (id: string, icon: HomeTile['icon'], label: string, hint: string, onClick: () => void, always = false) => tiles.push({ id, icon, label, hint, onClick, off: off && !always });
+  const tile = (id: string, icon: HomeTile['icon'], label: string, hint: string, onClick: () => void, always = false) => tiles.push({ id, icon, label, hint, onClick: locked && id !== 'admin' ? openInterview : onClick, off: off && !always });
   if (other) tile('course', 'user', `${otherLang} avec ${teacherById(other.teacher).name}`, 'Ton autre prof', () => switchTo(other), true);
-  if (canInterview(choice.lang) && levels && !assessmentFor(choice.lang)) tile('level', 'target', 'Trouver mon niveau', '3 minutes', () => setInInterview(true));
+  if (canInterview(choice.lang) && levels && !assessmentFor(choice.lang)) tile('level', 'target', 'Trouver mon niveau', `${INTERVIEW_MINUTES} minutes`, openInterview);
   tile('scenarios', 'mask', 'Mises en situation', 'Jeux de rôle', () => setInScenarios(true));
   tile('vocabulary', 'words', 'Vocabulaire', 'Mots et expressions', () => setInVocabulary(true));
   if (choice.lang !== 'mfe') tile('errors', 'pen', 'Mes erreurs', 'Exercices de tes cours', () => setInExercises(true));
@@ -372,19 +376,20 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     <HomeLook
       look={readTheme(extras).look.id}
       firstName={details?.first_name ?? ''}
-      teacher={picked ? teacher : null}
-      teaches={accentLabel ? [langLabel, accentLabel] : [langLabel]}
+      teacher={picked || locked ? teacher : null}
+      locked={locked}
+      teaches={!picked ? [] : accentLabel ? [langLabel, accentLabel] : [langLabel]}
       lessons={lessonsWith}
       plan={plan}
       usage={usage}
       blocked={blocked}
       tiles={tiles}
       onInstall={installed ? undefined : () => setInInstall(true)}
-      onStart={() => setInSession(true)}
-      onPlan={() => setInPlan(true)}
+      onStart={locked ? openInterview : () => setInSession(true)}
+      onPlan={locked ? openInterview : () => setInPlan(true)}
       onAccount={() => setInAccount(true)}
-      onProfile={() => setInProfile(true)}
-      onSwitch={() => setChoosing('change')}
+      onProfile={locked ? openInterview : () => setInProfile(true)}
+      onSwitch={locked ? openInterview : () => setChoosing('change')}
     />
   );
 }

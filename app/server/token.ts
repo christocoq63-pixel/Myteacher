@@ -35,7 +35,7 @@ export type SessionChoice = {
   accent: string;
   speed: string;
   scenario: string; // '' = conversation libre
-  interview: boolean; // entretien de niveau (3 min)
+  interview: boolean; // entretien de niveau (7 min)
   reading: Reading | null; // texte lu dans « Lecture », dont l'élève veut discuter
 };
 

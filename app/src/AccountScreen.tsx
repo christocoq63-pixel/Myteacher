@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { authError, MIN_PASSWORD, setNewPassword, signOut } from './auth';
 import { Chips } from './Chips';
 import { type Choice, OPTIONS } from './choices';
-import { type Assessment, canInterview } from './levels';
+import { type Assessment, canInterview, INTERVIEW_MINUTES } from './levels';
 import { PasswordField } from './PasswordField';
 import type { StudentDetails } from './studentDetails';
 import { StudentDetailsForm } from './StudentDetailsForm';
@@ -72,7 +72,7 @@ export function AccountScreen({ email, recovery = false, profile, learning, look
           )}
           {canInterview(learning.choice.lang) && (
             <button className="secondary" disabled={!learning.canStart} onClick={learning.onInterview}>
-              {learning.assessment ? 'Refaire mon entretien de niveau' : 'Trouver mon niveau en 3 minutes'}
+              {learning.assessment ? 'Refaire mon entretien de niveau' : `Trouver mon niveau en ${INTERVIEW_MINUTES} minutes`}
             </button>
           )}
           <Chips label="Ma langue" options={OPTIONS.native.options} value={learning.choice.native} onChange={(native) => learning.onChange({ native })} />
