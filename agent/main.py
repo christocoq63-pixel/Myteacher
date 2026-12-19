@@ -29,6 +29,8 @@ from livekit.plugins.azure.tts import ProsodyConfig as AzureProsody
 from datetime import datetime, timezone
 
 from accounts import record_lesson
+from interview import conduct, greeting_instructions, interview_instructions
+from schedule import load_schedule, publisher, schedule_tools, voice_config, wrap_up_instructions, booking_question, closing_block
 from memory import load_context, record_vocabulary_use, update_memory
 from config import LANGUAGES, LLMS, MAX_ENDPOINTING_DELAY, SessionConfig, env, parse_speed
 from corrections import PRICE_IN, PRICE_OUT, Corrector, record_errors
@@ -98,13 +100,14 @@ def set_speed(tts, speed: float) -> None:
 
 
 class Prof(Agent):
-    def __init__(self, cfg: SessionConfig) -> None:
-        super().__init__(instructions=build_instructions(cfg))
+    def __init__(self, cfg: SessionConfig, tools: list | None = None) -> None:
+        super().__init__(instructions=interview_instructions(cfg, 0) if cfg.interview else build_instructions(cfg), tools=tools or [])
         self._cfg = cfg
 
     async def on_enter(self) -> None:
         # Le prof parle en premier, comme en début de cours.
-        self.session.generate_reply(instructions=build_greeting_instructions(self._cfg))
+        greeting = greeting_instructions if self._cfg.interview else build_greeting_instructions
+        self.session.generate_reply(instructions=greeting(self._cfg))
 
 
 # ─── Serveur d'agents ────────────────────────────────────────────────────────
@@ -119,8 +122,11 @@ server = AgentServer(setup_fnc=prewarm)
 @server.rtc_session(agent_name="prof")
 async def entrypoint(ctx: JobContext) -> None:
     cfg = SessionConfig.from_metadata(ctx.job.metadata)
-    # Carnet du prof sur cet élève + consignes de l'administrateur (avant le prompt).
-    cfg.memory, cfg.skills, cfg.activity = await load_context(cfg)
+    if cfg.interview:
+        cfg.schedule = await load_schedule(cfg)
+    else:
+        # Carnet du prof sur cet élève + consignes de l'administrateur + rendez-vous (avant le prompt).
+        (cfg.memory, cfg.skills, cfg.activity), cfg.schedule = await asyncio.gather(load_context(cfg), load_schedule(cfg))
     log.info(
         "Nouvelle session : %s %s/%s — mémoire : %s cours, %s skill(s), %s texte(s) lu(s), exercices : %s",
         cfg.teacher, cfg.lang, cfg.level, (cfg.memory or {}).get("lessons_count", 0), len(cfg.skills),
@@ -136,7 +142,7 @@ async def entrypoint(ctx: JobContext) -> None:
         turn_handling={
             # Commence à réfléchir ET à préparer la voix pendant que l'élève finit sa phrase.
             "preemptive_generation": {"enabled": True, "preemptive_tts": True},
-            "endpointing": {"min_delay": 0.4, "max_delay": MAX_ENDPOINTING_DELAY[cfg.level]},
+            "endpointing": {"min_delay": 0.4, "max_delay": MAX_ENDPOINTING_DELAY["beginner" if cfg.interview else cfg.level]},
         },
     )
 
@@ -183,7 +189,7 @@ async def entrypoint(ctx: JobContext) -> None:
             transcript.append((item.role, text))
         if item.role == "assistant":
             last_teacher["text"] = text
-        elif item.role == "user" and text and corrector.enabled:
+        elif item.role == "user" and text and corrector.enabled and not cfg.interview:
             asyncio.create_task(_check(text, last_teacher["text"]))
 
     # Vitesse de la voix changée par l'élève pendant le cours.
@@ -200,10 +206,11 @@ async def entrypoint(ctx: JobContext) -> None:
 
     async def _on_shutdown() -> None:
         # Le prof met son carnet à jour avant de partir (compté dans le coût du cours).
-        memory_cost, _ = await asyncio.gather(
-            update_memory(cfg, cfg.memory, transcript), record_vocabulary_use(cfg, transcript)
-        )
-        tracker.aux_llm_usd += memory_cost
+        if not cfg.interview:
+            memory_cost, _ = await asyncio.gather(
+                update_memory(cfg, cfg.memory, transcript), record_vocabulary_use(cfg, transcript)
+            )
+            tracker.aux_llm_usd += memory_cost
         tracker.log_summary()
         if cfg.user_id:
             snap = tracker.snapshot()
@@ -228,10 +235,47 @@ async def entrypoint(ctx: JobContext) -> None:
         else:
             log.warning("Avatar Simli demandé mais SIMLI_API_KEY absente : voix seule.")
 
-    await session.start(agent=Prof(cfg), room=ctx.room)
+    # Pendant l'entretien, pas d'agenda : il vient après, avec son propre prompt.
+    prof = Prof(cfg, schedule_tools(cfg, publisher(ctx)) if cfg.schedule and not cfg.interview else None)
+    await session.start(agent=prof, room=ctx.room)
 
+    if cfg.interview:
+        def planning_voice() -> dict:
+            vcfg = voice_config(cfg)
+            if vcfg is cfg:
+                return {}
+            return {"tts": make_tts(vcfg), "stt": deepgram.STT(model="nova-3", language="multi")}
+
+        asyncio.create_task(conduct(ctx, session, prof, cfg, transcript, tracker, planning_voice))
+        return
+    if cfg.schedule:
+        asyncio.create_task(_wrap_up(session, prof, cfg))
     if cfg.max_seconds:
         asyncio.create_task(_enforce_time_limit(ctx, session, cfg))
+
+
+async def _wrap_up(session: AgentSession, prof: Agent, cfg: SessionConfig) -> None:
+    """Deux minutes avant la fin prévue, le prof conclut et reprend rendez-vous."""
+    minutes = ((cfg.schedule or {}).get("plan") or {}).get("minutes", 15)
+    end = min(minutes * 60, cfg.max_seconds or 3600)
+    if end < 240:
+        return  # trop court : la limite de temps s'en charge
+    await asyncio.sleep(end - 120)
+    # On attend que l'élève ait fini de parler, pour ne pas le couper.
+    for _ in range(60):
+        if session.user_state != "speaking" and session.agent_state == "listening":
+            break
+        await asyncio.sleep(0.5)
+    try:
+        await prof.update_instructions(build_instructions(cfg) + closing_block(cfg))
+        handle = session.generate_reply(instructions=wrap_up_instructions(cfg))
+        await handle.wait_for_playout()
+        said = " ".join(i.text_content or "" for i in handle.chat_items if i.type == "message")
+        if "?" not in said and "؟" not in said and not handle.interrupted:
+            # Il s'est arrêté au compliment : on lui fait poser la question.
+            session.generate_reply(instructions="Continue your turn with one short sentence only, in the target language: " + booking_question(cfg))
+    except RuntimeError:
+        log.debug("cours déjà terminé")
 
 
 async def _enforce_time_limit(ctx: JobContext, session: AgentSession, cfg: SessionConfig) -> None:

@@ -11,13 +11,15 @@ import { AccessToken, RoomAgentDispatch, RoomConfiguration } from 'livekit-serve
 import catalog from '../../shared/teachers.json' with { type: 'json' };
 import scenarioCatalog from '../../shared/scenarios.json' with { type: 'json' };
 
+/** Cerveaux possibles ; le premier sert par défaut. Choisi par l'administrateur, jamais par l'élève. */
+export const BRAINS = ['claude-haiku', 'mistral-small', 'mistral-medium'];
+
 export const AGENT_NAME = 'prof';
 
 const ALLOWED = {
   lang: ['en', 'es', 'de', 'it', 'pt', 'fr', 'ar', 'mfe'],
   level: ['beginner', 'intermediate', 'advanced'],
   native: ['fr', 'en', 'es', 'pt', 'de'],
-  llm: ['claude-haiku', 'mistral-small', 'mistral-medium'],
   tts: ['azure', 'elevenlabs', 'deepgram'],
   avatar: ['local', 'portrait', 'simli'],
   speed: ['1', '0.8', '0.9', '1.1', '1.2', '1.3', '1.4', '1.5'],
@@ -27,13 +29,13 @@ export type SessionChoice = {
   lang: string;
   level: string;
   native: string;
-  llm: string;
   tts: string;
   avatar: string;
   teacher: string;
   accent: string;
   speed: string;
   scenario: string; // '' = conversation libre
+  interview: boolean; // entretien de niveau (3 min)
   reading: Reading | null; // texte lu dans « Lecture », dont l'élève veut discuter
 };
 
@@ -69,19 +71,19 @@ export function sanitizeChoice(input: unknown): SessionChoice {
     lang,
     level: pick('level'),
     native: pick('native'),
-    llm: pick('llm'),
     tts: pick('tts'),
     avatar: pick('avatar'),
     speed: pick('speed'),
     teacher: typeof raw.teacher === 'string' && TEACHER_IDS.includes(raw.teacher) ? raw.teacher : TEACHER_IDS[0],
     accent: typeof raw.accent === 'string' && accents.includes(raw.accent) ? raw.accent : (accents[0] ?? ''),
     scenario: typeof raw.scenario === 'string' && SCENARIO_IDS.includes(raw.scenario) ? raw.scenario : '',
+    interview: raw.interview === true && lang !== 'mfe', // créole transcrit en français : niveau impossible à juger
     reading: sanitizeReading(raw.reading),
   };
 }
 
 /** Infos de séance ajoutées par le serveur (jamais par le client). */
-export type LessonGrant = { userId: string; maxSeconds: number };
+export type LessonGrant = { userId: string; maxSeconds: number; llm: string; timezone: string };
 
 export async function createSessionToken(
   choice: SessionChoice,
@@ -96,7 +98,7 @@ export async function createSessionToken(
     agents: [new RoomAgentDispatch({
         agentName: AGENT_NAME,
         // user_id / max_seconds : posés ici côté serveur, l'agent leur fait confiance.
-        metadata: JSON.stringify({ ...choice, user_id: grant.userId, max_seconds: grant.maxSeconds }),
+        metadata: JSON.stringify({ ...choice, llm: grant.llm, timezone: grant.timezone, user_id: grant.userId, max_seconds: grant.maxSeconds }),
       })],
   });
   return at.toJwt();

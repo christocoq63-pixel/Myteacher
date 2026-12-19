@@ -1,12 +1,19 @@
 import type { Session } from '@supabase/supabase-js';
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { authHeaders, fetchUsage, isRecovery, loadSettings, saveSettings, signOut, useSession, type Usage } from './auth';
 import { AccountScreen } from './AccountScreen';
 import { AdminScreen } from './AdminScreen';
-import { TEACHERS, accentsFor, teacherById, validAccent } from './catalog';
+import { accentsFor, teacherById } from './catalog';
 import { loadDetails, type StudentDetails } from './studentDetails';
 import { StudentDetailsForm } from './StudentDetailsForm';
-import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
+import { OPTIONS, type Choice } from './choices';
+import { InterviewScreen } from './InterviewScreen';
+import { type Assessment, canInterview, loadAssessments } from './levels';
+import { PICKED, applyChanges, loadLocalPrefs, readPrefs, storeLocalPrefs, toSettings, type Prefs } from './prefs';
+import { PlanScreen } from './PlanScreen';
+import { type PlanView, loadPlan, rhythm, whenLabel } from './studyPlan';
+import { SpeedSlider } from './SpeedSlider';
+import { TeacherProfile } from './TeacherProfile';
 import { LoginScreen } from './LoginScreen';
 import { ExercisesScreen } from './ExercisesScreen';
 import { ReaderScreen } from './ReaderScreen';
@@ -15,34 +22,6 @@ import { SessionScreen, type Reading } from './SessionScreen';
 import { TeacherPicker, loadUsedTeachers, type UsedTeacher } from './TeacherPicker';
 import { TranslatorScreen } from './TranslatorScreen';
 import { VocabularyScreen } from './VocabularyScreen';
-
-const STORAGE_KEY = 'prototype:choice';
-const PICKED = 'teacherPicked'; // enregistré avec les réglages : l'élève a déjà choisi son prof
-
-function locallyPicked(): boolean {
-  try {
-    return Boolean(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}')[PICKED]);
-  } catch {
-    return false;
-  }
-}
-
-function normalize(raw: Partial<Choice> | null | undefined): Choice {
-  const c: Choice = { ...DEFAULT_CHOICE };
-  for (const key of Object.keys(DEFAULT_CHOICE) as (keyof Choice)[]) {
-    if (typeof raw?.[key] === 'string') c[key] = raw[key] as string;
-  }
-  if (!TEACHERS.some((t) => t.id === c.teacher)) c.teacher = DEFAULT_CHOICE.teacher;
-  return { ...c, accent: validAccent(c.lang, c.accent) };
-}
-
-function loadLocalChoice(): Choice {
-  try {
-    return normalize(JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'));
-  } catch {
-    return DEFAULT_CHOICE;
-  }
-}
 
 export default function App() {
   const { session, loading } = useSession();
@@ -86,7 +65,9 @@ function WithDetails({ session }: { session: Session }) {
 
 function Home({ session, details, onDetails }: { session: Session; details: StudentDetails | null; onDetails: (d: StudentDetails) => void }) {
   const userId = session.user.id;
-  const [choice, setChoice] = useState<Choice>(loadLocalChoice);
+  const [prefs, setPrefs] = useState<Prefs>(loadLocalPrefs);
+  const { choice } = prefs;
+  const [inProfile, setInProfile] = useState(false); // profil du prof
   const [inSession, setInSession] = useState(false);
   const [inExercises, setInExercises] = useState(false);
   const [inReader, setInReader] = useState(false);
@@ -101,7 +82,12 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   const [usage, setUsage] = useState<Usage | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const [usedTeachers, setUsedTeachers] = useState<UsedTeacher[]>([]);
-  const [picked, setPicked] = useState<boolean | null>(() => locallyPicked() || null); // null = pas encore su
+  const [picked, setPicked] = useState<boolean | null>(() => PICKED in loadLocalPrefs().extras || null); // null = pas encore su
+  const [levels, setLevels] = useState<Assessment[] | null>(null); // null = inconnu : on ne propose pas d'office
+  const [plan, setPlan] = useState<PlanView | null>(null);
+  const [inPlan, setInPlan] = useState(false);
+  const [inInterview, setInInterview] = useState(false);
+  const [interviewSkipped, setInterviewSkipped] = useState(() => localStorage.getItem(`interview:skipped:${userId}`) === '1');
   const [choosing, setChoosing] = useState(false); // « Changer de prof » ouvert
   const saveTimer = useRef<number | undefined>(undefined);
 
@@ -109,13 +95,18 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   useEffect(() => {
     void Promise.all([loadSettings(userId).catch(() => null), loadUsedTeachers().catch(() => [])]).then(([saved, used]) => {
       const has = saved && Object.keys(saved).length > 0;
-      if (has) setChoice(normalize(saved));
+      if (has) setPrefs(readPrefs(saved));
       // Compte sans réglages : on repart du dernier prof utilisé.
-      else if (used.length) setChoice((c) => normalize({ ...c, teacher: used[0].id }));
+      else if (used.length) setPrefs((p) => applyChanges(p, { teacher: used[0].id }, () => undefined));
       setUsedTeachers(used);
       setPicked((p) => p || used.length > 0 || Boolean(has && PICKED in saved));
     });
   }, [userId]);
+
+  useEffect(() => {
+    void loadAssessments().then(setLevels);
+    void loadPlan().then(setPlan);
+  }, []);
 
   const refreshUsage = useCallback(() => {
     fetchUsage()
@@ -139,19 +130,49 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     })();
   }, [userId]);
 
-  const update = (key: keyof Choice, value: string) => {
-    const next = normalize({ ...choice, [key]: value }); // nouvelle langue → accent valide
-    const stored = picked || key === 'teacher' ? { ...next, [PICKED]: '1' } : next;
-    setChoice(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+  const assessmentFor = (lang: string) => levels?.find((a) => a.lang === lang);
+  const updateAll = (changes: Partial<Choice>) => {
+    const next = applyChanges(prefs, changes, (lang) => assessmentFor(lang)?.level);
+    setPrefs(next);
+    storeLocalPrefs(next);
     window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => void saveSettings(userId, stored), 800);
+    saveTimer.current = window.setTimeout(() => void saveSettings(userId, toSettings(next)), 800);
   };
   const pickTeacher = (id: string) => {
-    update('teacher', id);
+    updateAll({ teacher: id });
     setPicked(true);
     setChoosing(false);
+    if (id !== choice.teacher || !picked) setInProfile(true); // nouveau prof : on règle ce qu'il enseigne
   };
+
+  // Première connexion : l'entretien de niveau est proposé avant l'accueil.
+  if (inInterview || (levels?.length === 0 && picked !== null && usage && !blocked && !interviewSkipped && !inSession)) {
+    return (
+      <InterviewScreen
+        choice={choice}
+        first={!inInterview}
+        hasTeacher={Boolean(picked)}
+        onChange={updateAll}
+        onResult={(a) => {
+          setInInterview(true); // reste sur le résultat
+          setLevels((list) => [a, ...(list ?? [])]);
+          updateAll({ level: a.level });
+        }}
+        onPlan={setPlan}
+        onLesson={() => {
+          setInInterview(false);
+          if (picked) setInSession(true);
+          else setChoosing(true); // il reste à choisir son prof
+        }}
+        onClose={() => {
+          localStorage.setItem(`interview:skipped:${userId}`, '1');
+          setInterviewSkipped(true);
+          setInInterview(false);
+          window.setTimeout(refreshUsage, 1500);
+        }}
+      />
+    );
+  }
 
   if (inSession) {
     return (
@@ -159,7 +180,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
         choice={choice}
         scenario={scenario}
         reading={reading}
-        onSpeed={(v) => update('speed', v)}
+        onSpeed={(speed) => updateAll({ speed })}
         onEnd={() => {
           setInSession(false);
           setScenario('');
@@ -167,6 +188,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
           setPicked(true); // commencer un cours, c'est aussi choisir ce prof
           window.setTimeout(() => {
             refreshUsage(); // le prof enregistre la séance en partant
+            void loadPlan().then((p) => p && setPlan(p)); // le prochain rendez-vous a pu changer
             void loadUsedTeachers().then(setUsedTeachers);
           }, 1500);
         }}
@@ -231,7 +253,17 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     );
   }
   if (inTranslator) return <TranslatorScreen langLabel={langLabel} native={choice.native} voice={voice} onBack={() => setInTranslator(false)} />;
-  if (inAccount) return <AccountScreen email={session.user.email ?? ''} profile={{ userId, details, onSaved: onDetails }} onDone={() => setInAccount(false)} />;
+  if (inAccount) return <AccountScreen email={session.user.email ?? ''} profile={{ userId, details, onSaved: onDetails }}
+      learning={{ choice, assessment: assessmentFor(choice.lang), canStart: !blocked, onChange: updateAll, onInterview: () => { setInAccount(false); setInInterview(true); } }}
+      onDone={() => setInAccount(false)} />;
+  const lessonsWith = usedTeachers.find((u) => u.id === choice.teacher)?.lessons ?? 0;
+  if (inProfile) {
+    return (
+      <TeacherProfile choice={choice} lessons={lessonsWith} onChange={updateAll} onDone={() => setInProfile(false)}
+        onSwitch={() => { setInProfile(false); setChoosing(true); }} />
+    );
+  }
+  if (inPlan && plan) return <PlanScreen view={plan} choice={choice} teacher={teacherById(choice.teacher).name} onChange={(v) => setPlan((p) => ({ ...v, reminders: v.reminders ?? p?.reminders }))} onDone={() => setInPlan(false)} />;
   if (inAdmin) return <AdminScreen onBack={() => { setInAdmin(false); refreshUsage(); }} />;
   if (inExercises) {
     return (
@@ -245,6 +277,8 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     );
   }
 
+  const accents = accentsFor(choice.lang);
+  const subtitle = accents.length > 1 ? `${langLabel} · ${accents.find((a) => a.id === choice.accent)?.label}` : langLabel;
   return (
     <main className="setup">
       <header className="account">
@@ -253,55 +287,33 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       </header>
       <h1>MyTeacher <small>prototype</small></h1>
       <UsageBanner usage={usage} blocked={blocked} />
-      {picked === false && <p className="lead">Choisis ton prof et ta langue, puis parle avec lui.</p>}
+      {picked === false && <p className="lead">Choisis ton prof : tu régleras ensuite la langue qu’il t’enseigne et sa voix.</p>}
 
       {picked !== null && (
-        <TeacherPicker selected={choice.teacher} used={usedTeachers} open={!picked || choosing} onOpen={() => setChoosing(true)} onPick={pickTeacher} />
+        <TeacherPicker selected={choice.teacher} used={usedTeachers} open={!picked || choosing} subtitle={subtitle} onProfile={() => setInProfile(true)} onOpen={() => setChoosing(true)} onPick={pickTeacher} />
       )}
 
-      {(Object.keys(OPTIONS) as (keyof typeof OPTIONS)[]).map((key) => (
-        <Fragment key={key}>
-        <fieldset className="field">
-          <legend>{OPTIONS[key].label}</legend>
-          <div className="chips">
-            {OPTIONS[key].options.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                className={choice[key] === o.value ? 'chip selected' : 'chip'}
-                onClick={() => update(key, o.value)}
-                aria-pressed={choice[key] === o.value}
-              >
-                {o.label}
-                {o.hint && <small>{o.hint}</small>}
-              </button>
-            ))}
+      {picked && plan && (
+        <section className="card next-lesson">
+          <div>
+            <span>Prochain cours</span>
+            <b>{plan.next ? whenLabel(plan.next.local, plan.now_local) : 'Pas encore de rendez-vous'}</b>
+            <small>{plan.plan ? rhythm(plan.plan) : '15 minutes tous les jours, c’est l’idéal'}</small>
           </div>
-        </fieldset>
-        {key === 'lang' && accentsFor(choice.lang).length > 1 && (
-          <fieldset className="field">
-            <legend>Accent</legend>
-            <div className="chips">
-              {accentsFor(choice.lang).map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  className={choice.accent === a.id ? 'chip selected' : 'chip'}
-                  onClick={() => update('accent', a.id)}
-                  aria-pressed={choice.accent === a.id}
-                >
-                  {a.label}
-                </button>
-              ))}
-            </div>
-          </fieldset>
-        )}
-        </Fragment>
-      ))}
+          <button className="secondary" onClick={() => setInPlan(true)}>{plan.plan ? 'Modifier' : 'Choisir'}</button>
+        </section>
+      )}
+
+      {picked && !choosing && <SpeedSlider value={choice.speed} onChange={(speed) => updateAll({ speed })} />}
 
       <button className="start" disabled={Boolean(blocked)} onClick={() => setInSession(true)}>
         Commencer le cours
       </button>
+      {canInterview(choice.lang) && levels && !assessmentFor(choice.lang) && (
+        <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInInterview(true)}>
+          🎯 Trouver mon niveau en {langLabel.toLowerCase()} en 3 minutes
+        </button>
+      )}
       <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInScenarios(true)}>
         🎭 Mises en situation en {langLabel.toLowerCase()}
       </button>

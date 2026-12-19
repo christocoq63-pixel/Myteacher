@@ -1,7 +1,7 @@
 // Appels aux routes d'administration (refusés par le serveur aux non-administrateurs).
 import { authHeaders } from './auth';
 
-export async function adminCall<T>(route: 'skills' | 'memory' | 'students', body: unknown): Promise<T> {
+export async function adminCall<T>(route: 'skills' | 'memory' | 'students' | 'settings', body: unknown): Promise<T> {
   const res = await fetch(`/api/admin/${route}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },

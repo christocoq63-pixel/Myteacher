@@ -14,7 +14,9 @@ import { AnimatedPortrait } from './AnimatedPortrait';
 import { CATEGORY_LABELS } from './categories';
 import { LocalAudioTrack, RemoteAudioTrack, Room, RoomEvent } from 'livekit-client';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { SPEEDS, speedLabel, type Choice } from './choices';
+import type { Choice } from './choices';
+import { SpeedSlider } from './SpeedSlider';
+import { timezone } from './studyPlan';
 import { authHeaders } from './auth';
 import { teacherById } from './catalog';
 import { TeacherAvatar3D } from './TeacherAvatar3D';
@@ -32,7 +34,7 @@ type Props = {
   onEnd: () => void;
 };
 
-const STATE_LABEL: Record<string, string> = {
+export const STATE_LABEL: Record<string, string> = {
   disconnected: 'Déconnecté',
   connecting: 'Connexion…',
   initializing: 'Le prof arrive…',
@@ -59,7 +61,7 @@ export function SessionScreen({ choice: current, scenario = '', reading = null, 
         const res = await fetch('/api/token', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
-          body: JSON.stringify({ ...choice, scenario, reading }),
+          body: JSON.stringify({ ...choice, scenario, reading, timezone: timezone() }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -189,23 +191,14 @@ function Classroom({
           {isMicrophoneEnabled ? '🎙️ Micro ouvert' : '🔇 Micro coupé'}
         </button>
         <MicSelect />
-        <select
-          className="speed-select"
-          aria-label="Vitesse de la voix du prof"
+        <SpeedSlider
           value={speed}
-          onChange={(e) => {
-            const v = e.target.value;
+          onChange={(v) => {
             onSpeed?.(v);
             // Le prof applique la nouvelle vitesse dès sa phrase suivante.
             void localParticipant.sendText(v, { topic: 'prof.speed' }).catch(() => undefined);
           }}
-        >
-          {SPEEDS.map((v) => (
-            <option key={v} value={v}>
-              Vitesse : {speedLabel(v)}
-            </option>
-          ))}
-        </select>
+        />
       </footer>
     </>
   );
@@ -264,7 +257,7 @@ function VoicePanel() {
   );
 }
 
-function MicLevel() {
+export function MicLevel() {
   const { microphoneTrack, isMicrophoneEnabled } = useLocalParticipant();
   const track = microphoneTrack?.track instanceof LocalAudioTrack ? microphoneTrack.track : undefined;
   const level = useTrackVolume(track);
@@ -277,7 +270,7 @@ function MicLevel() {
 }
 
 // Choix du micro (utile quand le navigateur prend le mauvais appareil).
-function MicSelect() {
+export function MicSelect() {
   const { devices, activeDeviceId, setActiveMediaDevice } = useMediaDeviceSelect({ kind: 'audioinput' });
   if (devices.length < 2) return null;
   return (

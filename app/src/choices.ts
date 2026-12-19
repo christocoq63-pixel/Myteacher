@@ -5,7 +5,6 @@ export type Choice = {
   lang: string;
   level: string;
   native: string;
-  llm: string;
   tts: string;
   avatar: string;
   teacher: string; // id dans shared/teachers.json
@@ -13,14 +12,14 @@ export type Choice = {
   speed: string; // vitesse de la voix du prof ('1' = normale)
 };
 
-type Option = { value: string; label: string; hint?: string };
+export type Option = { value: string; label: string; hint?: string };
 
-export const SPEEDS = ['0.8', '0.9', '1', '1.1', '1.2', '1.3', '1.4', '1.5'];
+/** Vitesses acceptées par le serveur : de 0.8 à 1.5, par pas de 0.1. */
 export function speedLabel(v: string): string {
-  return v === '1' ? 'Normale' : `×${v.replace('.', ',')}`;
+  return v === '1' ? 'normale' : `×${v.replace('.', ',')}`;
 }
 
-export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent'>, { label: string; options: Option[] }> = {
+export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent' | 'speed'>, { label: string; options: Option[] }> = {
   lang: {
     label: 'Langue à apprendre',
     options: [
@@ -52,32 +51,20 @@ export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent'>, { labe
       { value: 'de', label: 'Deutsch' },
     ],
   },
-  llm: {
-    label: 'Cerveau du prof',
-    options: [
-      { value: 'claude-haiku', label: 'Claude Haiku 4.5', hint: 'Anthropic' },
-      { value: 'mistral-small', label: 'Mistral Small', hint: 'le moins cher' },
-      { value: 'mistral-medium', label: 'Mistral Medium', hint: 'hébergé en Europe' },
-    ],
-  },
-  speed: {
-    label: 'Vitesse de la voix du prof',
-    options: SPEEDS.map((v) => ({ value: v, label: speedLabel(v) })),
-  },
   tts: {
     label: 'Voix',
     options: [
-      { value: 'azure', label: 'Azure Neural', hint: '≈ 15 $ / million de caractères' },
-      { value: 'deepgram', label: 'Deepgram Aura-2', hint: 'la plus rapide · pas de portugais' },
-      { value: 'elevenlabs', label: 'ElevenLabs Flash', hint: 'plus naturelle, plus chère' },
+      { value: 'azure', label: 'Azure Neural', hint: 'pour tous les accents' },
+      { value: 'deepgram', label: 'Deepgram Aura-2', hint: 'la plus rapide' },
+      { value: 'elevenlabs', label: 'ElevenLabs Flash', hint: 'la plus naturelle' },
     ],
   },
   avatar: {
     label: 'Avatar',
     options: [
-      { value: 'portrait', label: 'Vignette animée', hint: '0 € / minute' },
-      { value: 'local', label: 'Personnage 3D', hint: '0 € / minute' },
-      { value: 'simli', label: 'Vidéo réaliste (Simli)', hint: '≈ 0,01 $ / minute' },
+      { value: 'portrait', label: 'Vignette animée' },
+      { value: 'local', label: 'Personnage 3D' },
+      { value: 'simli', label: 'Vidéo réaliste' },
     ],
   },
 };
@@ -86,10 +73,16 @@ export const DEFAULT_CHOICE: Choice = {
   lang: 'en',
   level: 'beginner',
   native: 'fr',
-  llm: 'claude-haiku',
   tts: 'deepgram',
   avatar: 'local',
   teacher: 'anna',
   accent: 'en-US',
   speed: '1',
 };
+
+/** Cerveaux des profs : choisis par l'administrateur seulement. */
+export const BRAINS: Option[] = [
+  { value: 'claude-haiku', label: 'Claude Haiku 4.5', hint: 'Anthropic' },
+  { value: 'mistral-small', label: 'Mistral Small', hint: 'le moins cher' },
+  { value: 'mistral-medium', label: 'Mistral Medium', hint: 'hébergé en Europe' },
+];

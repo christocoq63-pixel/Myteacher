@@ -7,7 +7,9 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
+import { accessEnvFrom } from './access.ts';
 import { createApiHandler } from './api.ts';
+import { startReminders } from './reminders.ts';
 
 const DIST = resolve(import.meta.dirname, '..', 'dist');
 const PORT = Number(process.env.PORT || 3000);
@@ -65,4 +67,5 @@ const server = createServer(async (req, res) => {
   }
 });
 
+startReminders(accessEnvFrom(process.env as Record<string, string>), process.env);
 server.listen(PORT, () => console.log(`MyTeacher en ligne sur le port ${PORT}`));

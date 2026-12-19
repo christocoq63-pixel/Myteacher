@@ -6,10 +6,12 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { accessEnvFrom, checkAccess } from './access.ts';
-import { adminMe, adminMemory, adminSkills, adminStudents } from './admin.ts';
+import { adminMe, adminMemory, adminSettings, adminSkills, adminStudents, teacherBrain } from './admin.ts';
 import { checkAnswer, generateExercises } from './exercises.ts';
 import { explainWord, getArticle, simplify } from './reader.ts';
 import { speak } from './speak.ts';
+import { sanitizeTimezone, studyPlan } from './plan.ts';
+import { reminderEnvFrom } from './reminders.ts';
 import { createSessionToken, sanitizeChoice } from './token.ts';
 import { transcribe, translate } from './translate.ts';
 
@@ -137,7 +139,7 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     }
   }
 
-  async function admin(req: IncomingMessage, send: Send, action: 'me' | 'skills' | 'memory' | 'students') {
+  async function admin(req: IncomingMessage, send: Send, action: 'me' | 'skills' | 'memory' | 'students' | 'settings') {
     if (!access) return send(500, missingSupabase);
     try {
       if (action === 'me') {
@@ -148,12 +150,26 @@ export function createApiHandler(env: Record<string, string | undefined>) {
       if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
       const body = await readJson(req);
       if (!body) return send(400, { error: 'JSON invalide' });
-      const run = { skills: adminSkills, memory: adminMemory, students: adminStudents }[action];
+      const run = { skills: adminSkills, memory: adminMemory, students: adminStudents, settings: adminSettings }[action];
       const r = await run(access, req.headers.authorization, body);
       return send(r.status, r.body);
     } catch (e) {
       console.error('admin', e);
       return send(502, { error: 'Administration indisponible pour le moment.' });
+    }
+  }
+
+  async function plan(req: IncomingMessage, send: Send) {
+    if (req.method !== 'GET' && req.method !== 'POST') return send(405, { error: 'Method not allowed' });
+    if (!access) return send(500, missingSupabase);
+    const body = req.method === 'POST' ? await readJson(req) : null;
+    if (req.method === 'POST' && !body) return send(400, { error: 'JSON invalide' });
+    try {
+      const r = await studyPlan(access, req.headers.authorization, body, Boolean(reminderEnvFrom(env)));
+      return send(r.status, r.body);
+    } catch (e) {
+      console.error('planning', e);
+      return send(502, { error: 'Planning indisponible pour le moment.' });
     }
   }
 
@@ -200,7 +216,7 @@ export function createApiHandler(env: Record<string, string | undefined>) {
       choice,
       { apiKey: LIVEKIT_API_KEY, apiSecret: LIVEKIT_API_SECRET },
       identity,
-      { userId: result.userId, maxSeconds: result.maxSeconds },
+      { userId: result.userId, maxSeconds: result.maxSeconds, llm: await teacherBrain(access), timezone: sanitizeTimezone((parsed as Record<string, unknown> | null)?.timezone) },
     );
     send(200, { serverUrl: LIVEKIT_URL, token: jwt, choice, maxSeconds: result.maxSeconds });
   }
@@ -208,6 +224,7 @@ export function createApiHandler(env: Record<string, string | undefined>) {
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
     const path = (req.url ?? '').split('?')[0];
     if (path === '/api/token') await token(req, sender(res));
+    else if (path === '/api/plan') await plan(req, sender(res));
     else if (path === '/api/usage') await usage(req, sender(res));
     else if (path === '/api/exercises') await exercises(req, sender(res), 'generate');
     else if (path === '/api/exercises/check') await exercises(req, sender(res), 'check');
@@ -221,6 +238,7 @@ export function createApiHandler(env: Record<string, string | undefined>) {
     else if (path === '/api/admin/skills') await admin(req, sender(res), 'skills');
     else if (path === '/api/admin/memory') await admin(req, sender(res), 'memory');
     else if (path === '/api/admin/students') await admin(req, sender(res), 'students');
+    else if (path === '/api/admin/settings') await admin(req, sender(res), 'settings');
     else if (path === '/api/health') sender(res)(200, { ok: true });
     else return false;
     return true;

@@ -3,6 +3,7 @@
 // et la supervision des élèves (temps de travail, mémoire des profs, skills, prolongation).
 import { useCallback, useEffect, useState } from 'react';
 import { adminCall } from './adminApi';
+import { AdminSettings } from './AdminSettings';
 import { AdminStudents } from './AdminStudents';
 import { TEACHERS, teacherById } from './catalog';
 import { OPTIONS } from './choices';
@@ -16,7 +17,7 @@ const LANGS = OPTIONS.lang.options;
 const call = <T,>(body: unknown) => adminCall<T>('skills', body);
 
 export function AdminScreen({ onBack }: { onBack: () => void }) {
-  const [tab, setTab] = useState<'students' | 'skills'>('students');
+  const [tab, setTab] = useState<'students' | 'skills' | 'settings'>('students');
   return (
     <main className="setup admin">
       <header className="account">
@@ -26,9 +27,11 @@ export function AdminScreen({ onBack }: { onBack: () => void }) {
       <div className="tabs" role="tablist">
         <button role="tab" aria-selected={tab === 'students'} className={tab === 'students' ? 'tab on' : 'tab'} onClick={() => setTab('students')}>Supervision des élèves</button>
         <button role="tab" aria-selected={tab === 'skills'} className={tab === 'skills' ? 'tab on' : 'tab'} onClick={() => setTab('skills')}>Skills des profs</button>
+        <button role="tab" aria-selected={tab === 'settings'} className={tab === 'settings' ? 'tab on' : 'tab'} onClick={() => setTab('settings')}>Cerveau des profs</button>
       </div>
       {tab === 'students' && <AdminStudents onOpenSkills={() => setTab('skills')} />}
       {tab === 'skills' && <Skills />}
+      {tab === 'settings' && <AdminSettings />}
     </main>
   );
 }

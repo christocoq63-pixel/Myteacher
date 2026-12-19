@@ -100,7 +100,9 @@ class CostTracker:
             "usd_per_min": round(per_min, 4) if per_min is not None else None,
             # Projection pour un élève qui utilise 30 min/jour pendant 30 jours
             "projected_month_usd": round(per_min * 900, 2) if per_min is not None else None,
-            "config": {"llm": self.cfg.llm, "tts": self.cfg.tts, "avatar": self.cfg.avatar, "lang": self.cfg.lang, "teacher": self.cfg.teacher, "accent": self.cfg.accent},
+            "config": {"llm": self.cfg.llm, "tts": self.cfg.tts, "avatar": self.cfg.avatar, "lang": self.cfg.lang, "accent": self.cfg.accent,
+                       # L'entretien de niveau ne compte pas comme un cours avec ce prof.
+                       **({"interview": True} if self.cfg.interview else {"teacher": self.cfg.teacher})},
         }
 
     def to_json(self, last_latency: float | None = None) -> str:

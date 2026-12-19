@@ -5,13 +5,18 @@ import { duration, endedReason, langLabel, shortDay, type StudentRow } from './a
 import type { Usage } from './auth';
 import { teacherById } from './catalog';
 import { CATEGORY_LABELS } from './categories';
+import { type Assessment, LEVEL_LABELS } from './levels';
+import { rhythm } from './studyPlan';
 import { countryName, type StudentDetails } from './studentDetails';
 import { type DayWork, WorkChart } from './WorkChart';
 
 type Notebook = { teacher: string; summary: string; facts: string[]; last_topics: string; follow_up: string; lessons_count: number; last_lesson_at: string | null };
 type Detail = {
   details: StudentDetails | null;
-  lessons: { started_at: string; seconds: number; cost_usd: number | null; teacher: string | null; lang: string | null }[];
+  lessons: { started_at: string; seconds: number; cost_usd: number | null; teacher: string | null; lang: string | null; interview?: boolean }[];
+  plan: { days: number[]; at_time: string; minutes: number; timezone: string; reminder: string; teacher: string } | null;
+  appointments: { starts_at: string; status: 'planned' | 'done' | 'missed'; reminder: string | null }[];
+  levels: (Assessment & { about: string[] })[];
   study: { ended_at: string; seconds: number; activity: 'exercises' | 'reading' | 'vocabulary' }[];
   notebooks: Notebook[];
   skills: { id: number; title: string; instructions: string; teacher: string | null; lang: string | null }[];
@@ -95,6 +100,42 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
             )}
           </section>
           <section className="card memory-card">
+            <h2>Niveau</h2>
+            {detail.levels.length === 0 && <p className="muted">Entretien de niveau pas encore passé.</p>}
+            {detail.levels.map((a, i) => (
+              <details key={a.created_at} open={i === 0}>
+                <summary><b>{langLabel(a.lang)} : {LEVEL_LABELS[a.level]}</b> · comprend {a.comprehension}, parle {a.speaking} · {shortDay(a.created_at)}</summary>
+                <p>{a.summary}</p>
+                {a.strengths.length > 0 && <p className="muted"><b>Points forts :</b> {a.strengths.join(', ')}</p>}
+                {a.to_work_on.length > 0 && <p className="muted"><b>À travailler :</b> {a.to_work_on.join(', ')}</p>}
+                {a.about.length > 0 && <p className="muted"><b>Sur l’élève :</b> {a.about.join(' ')}</p>}
+              </details>
+            ))}
+          </section>
+          <section className="card memory-card">
+            <h2>Planning</h2>
+            {detail.plan ? (
+              <p>{rhythm({ ...detail.plan, time: detail.plan.at_time.slice(0, 5), reminder: 'none', lang: '' })} ({detail.plan.timezone})</p>
+            ) : (
+              <p className="muted">Pas encore de planning.</p>
+            )}
+            {detail.appointments.length > 0 && (
+              <p>
+                Rendez-vous tenus : <b>{detail.appointments.filter((a) => a.status === 'done').length}</b> · manqués :{' '}
+                <b>{detail.appointments.filter((a) => a.status === 'missed').length}</b>
+              </p>
+            )}
+            <ul>
+              {detail.appointments.slice(0, 8).map((a) => (
+                <li key={a.starts_at}>
+                  {new Date(a.starts_at).toLocaleString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: detail.plan?.timezone })} :{' '}
+                  {{ planned: 'prévu', done: 'tenu', missed: 'manqué' }[a.status]}
+                  {a.reminder && <span className="muted"> · rappel : {a.reminder}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="card memory-card">
             <h2>Temps de travail</h2>
             <dl className="stats">
               <div><dt>Au total</dt><dd>{duration(total)}</dd></div>
@@ -109,7 +150,7 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
                 <ul>
                   {detail.lessons.slice(0, 15).map((l) => (
                     <li key={l.started_at}>
-                      {shortDay(l.started_at)} : {duration(l.seconds)}{l.teacher ? ` avec ${teacherById(l.teacher).name}` : ''}{l.lang ? `, ${langLabel(l.lang).toLowerCase()}` : ''}
+                      {shortDay(l.started_at)} : {duration(l.seconds)}{l.teacher ? ` avec ${teacherById(l.teacher).name}` : ''}{l.lang ? `, ${langLabel(l.lang).toLowerCase()}` : ''}{l.interview ? ', entretien de niveau' : ''}
                     </li>
                   ))}
                 </ul>

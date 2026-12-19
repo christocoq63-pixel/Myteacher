@@ -2,6 +2,9 @@
 // Sert aussi à choisir un nouveau mot de passe après « Mot de passe oublié » (recovery).
 import { useState, type FormEvent } from 'react';
 import { authError, MIN_PASSWORD, setNewPassword, signOut } from './auth';
+import { Chips } from './Chips';
+import { type Choice, OPTIONS } from './choices';
+import { type Assessment, canInterview } from './levels';
 import { PasswordField } from './PasswordField';
 import type { StudentDetails } from './studentDetails';
 import { StudentDetailsForm } from './StudentDetailsForm';
@@ -11,10 +14,18 @@ type Props = {
   recovery?: boolean;
   /** Fiche de l'élève ; absente pendant « mot de passe oublié ». */
   profile?: { userId: string; details: StudentDetails | null; onSaved: (d: StudentDetails) => void };
+  learning?: {
+    choice: Choice;
+    assessment: Assessment | undefined;
+    canStart: boolean;
+    onChange: (changes: Partial<Choice>) => void;
+    onInterview: () => void;
+  };
   onDone: () => void;
 };
 
-export function AccountScreen({ email, recovery = false, profile, onDone }: Props) {
+export function AccountScreen({ email, recovery = false, profile, learning, onDone }: Props) {
+  const langLabel = OPTIONS.lang.options.find((o) => o.value === learning?.choice.lang)?.label.toLowerCase();
   const [detailsSaved, setDetailsSaved] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,6 +58,23 @@ export function AccountScreen({ email, recovery = false, profile, onDone }: Prop
       )}
       <h1>{recovery ? 'Nouveau mot de passe' : 'Mon compte'}</h1>
       <p className="lead">{email}</p>
+      {learning && (
+        <section className="my-learning">
+          <Chips label={`Mon niveau en ${langLabel}`} options={OPTIONS.level.options} value={learning.choice.level} onChange={(level) => learning.onChange({ level })} />
+          {learning.assessment && (
+            <p>
+              Entretien du {new Date(learning.assessment.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })} : tu comprends au
+              niveau <b>{learning.assessment.comprehension}</b> et tu parles au niveau <b>{learning.assessment.speaking}</b>.
+            </p>
+          )}
+          {canInterview(learning.choice.lang) && (
+            <button className="secondary" disabled={!learning.canStart} onClick={learning.onInterview}>
+              🎯 {learning.assessment ? 'Refaire mon entretien de niveau' : 'Trouver mon niveau en 3 minutes'}
+            </button>
+          )}
+          <Chips label="Ma langue" options={OPTIONS.native.options} value={learning.choice.native} onChange={(native) => learning.onChange({ native })} />
+        </section>
+      )}
       {profile && (
         <>
           <h2 className="account-title">Ma fiche</h2>

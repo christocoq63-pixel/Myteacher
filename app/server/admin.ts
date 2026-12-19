@@ -3,6 +3,7 @@
 //   GET  /api/admin/me      → { admin: boolean }
 //   POST /api/admin/skills  { action: 'list' | 'create' | 'update' | 'delete', ... }
 //   POST /api/admin/students { action: 'list' } | { action: 'detail', user_id } | { action: 'extend', user_id, days, minutes }
+//   POST /api/admin/settings { action: 'get' } | { action: 'set', llm }
 //   POST /api/admin/memory  { action: 'delete', user_id, teacher }
 //
 // Les administrateurs sont listés dans la table app_admins (voir 005_memoire_skills.sql).
@@ -10,6 +11,7 @@
 
 import catalog from '../../shared/teachers.json' with { type: 'json' };
 import { type AccessEnv, fetchUsage, verifyUser } from './access.ts';
+import { BRAINS } from './token.ts';
 
 const TEACHER_IDS = catalog.teachers.map((t) => t.id);
 const LANG_IDS = Object.keys(catalog.accents);
@@ -39,6 +41,34 @@ async function adminId(cfg: AccessEnv, authHeader: string | undefined): Promise<
 
 export async function adminMe(cfg: AccessEnv, authHeader: string | undefined): Promise<AdminResult> {
   return { status: 200, body: { admin: Boolean(await adminId(cfg, authHeader)) } };
+}
+
+/** Cerveau des profs choisi par l'administrateur (table absente ou illisible : celui par défaut). */
+export async function teacherBrain(cfg: AccessEnv): Promise<string> {
+  try {
+    const res = await rest(cfg, 'app_settings?key=eq.llm&select=value');
+    const value = res.ok ? ((await res.json()) as { value: string }[])[0]?.value : undefined;
+    return value && BRAINS.includes(value) ? value : BRAINS[0];
+  } catch {
+    return BRAINS[0];
+  }
+}
+
+export async function adminSettings(cfg: AccessEnv, authHeader: string | undefined, body: Record<string, unknown>): Promise<AdminResult> {
+  if (!(await adminId(cfg, authHeader))) return { status: 403, body: { error: 'Réservé à l’administrateur.' } };
+  if (body.action === 'set') {
+    if (typeof body.llm !== 'string' || !BRAINS.includes(body.llm)) return { status: 400, body: { error: 'Cerveau inconnu.' } };
+    const res = await rest(cfg, 'app_settings?on_conflict=key', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ key: 'llm', value: body.llm, updated_at: new Date().toISOString() }),
+    });
+    if (!res.ok) {
+      console.error('réglages', res.status, (await res.text()).slice(0, 300));
+      return { status: 502, body: { error: 'Supabase a refusé la demande (le script 011 a-t-il été exécuté ?).' } };
+    }
+  }
+  return { status: 200, body: { llm: await teacherBrain(cfg) } };
 }
 
 type SkillInput = { title: string; instructions: string; teacher: string | null; lang: string | null; active: boolean };
@@ -117,9 +147,9 @@ async function readAll<T>(cfg: AccessEnv, path: string, max = 20_000): Promise<T
 async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResult> {
   const mine = `user_id=eq.${userId}`;
   const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
-  type Lesson = { started_at: string; seconds: number; cost_usd: number | null; config: { teacher?: string; lang?: string } | null };
+  type Lesson = { started_at: string; seconds: number; cost_usd: number | null; config: { teacher?: string; lang?: string; interview?: boolean } | null };
   type Skill = { id: number; title: string; instructions: string; teacher: string | null; lang: string | null };
-  const [details, lessons, study, notebooks, skills, exercises, readings, results, words, errors] = await Promise.all([
+  const [details, lessons, study, notebooks, skills, exercises, readings, results, words, errors, levels, plans, appointments] = await Promise.all([
     readAll(cfg, `student_details?${mine}&select=*&order=user_id`),
     readAll<Lesson>(cfg, `lesson_sessions?${mine}&select=started_at,seconds,cost_usd,config&order=started_at.desc`),
     readAll(cfg, `study_time?${mine}&select=ended_at,seconds,activity&order=ended_at.desc`),
@@ -131,6 +161,9 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
       cfg, `vocab_results?${mine}&select=score,total,created_at,vocab_sets(title)&order=created_at.desc`, 1000),
     readAll<{ used_count: number }>(cfg, `vocab_progress?${mine}&select=used_count&order=item_id`),
     readAll<{ category: string }>(cfg, `user_errors?${mine}&created_at=gte.${since}&select=category&order=id`),
+    readAll(cfg, `level_assessments?${mine}&select=lang,comprehension,speaking,level,summary,strengths,to_work_on,about,created_at&order=created_at.desc`, 1000),
+    readAll(cfg, `study_plans?${mine}&select=days,at_time,minutes,timezone,reminder,teacher&order=user_id`),
+    readAll(cfg, `appointments?${mine}&status=neq.cancelled&select=starts_at,status,reminder&order=starts_at.desc`, 1000),
   ]);
   // Skills qui s'appliquent : celles des profs et des langues que l'élève a déjà choisis.
   const teachers = new Set([...lessons.map((l) => l.config?.teacher), ...notebooks.map((n) => n.teacher)]);
@@ -141,7 +174,10 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
     status: 200,
     body: {
       details: details[0] ?? null,
-      lessons: lessons.map(({ config, ...l }) => ({ ...l, teacher: config?.teacher ?? null, lang: config?.lang ?? null })),
+      lessons: lessons.map(({ config, ...l }) => ({ ...l, teacher: config?.teacher ?? null, lang: config?.lang ?? null, interview: config?.interview === true })),
+      levels,
+      plan: plans[0] ?? null,
+      appointments,
       study,
       notebooks,
       skills: skills.filter((s) => (!s.teacher || teachers.has(s.teacher)) && (!s.lang || langs.has(s.lang))),

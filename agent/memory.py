@@ -66,7 +66,7 @@ async def load_context(cfg: SessionConfig) -> tuple[dict | None, list[dict], dic
                     log.warning("Lecture %s impossible", table, exc_info=True)
                     return []
 
-            mem_rows, skills, reads, sessions, errors, vocab, vocab_results, vocab_sets = await asyncio.gather(
+            mem_rows, skills, reads, sessions, errors, vocab, vocab_results, vocab_sets, levels = await asyncio.gather(
                 get(f"teacher_memory?user_id=eq.{cfg.user_id}&teacher=eq.{cfg.teacher}&select=*"),
                 get(f"teacher_skills?{skills_q}", personal=False),
                 get(f"reading_history?{mine}&select=title,excerpt,read_at&order=read_at.desc&limit=12"),
@@ -78,6 +78,7 @@ async def load_context(cfg: SessionConfig) -> tuple[dict | None, list[dict], dic
                 ),
                 get(f"vocab_results?user_id=eq.{cfg.user_id}&select=set_id,score,total,created_at&order=created_at.desc&limit=200"),
                 get(f"vocab_sets?lang=eq.{cfg.lang}&level=in.({','.join(CEFR[cfg.level])})&active=eq.true&select=id,title&order=position"),
+                get(f"level_assessments?{mine}&select=*&order=created_at.desc&limit=1"),
             )
     except Exception:
         log.warning("Mémoire / skills indisponibles", exc_info=True)
@@ -85,6 +86,7 @@ async def load_context(cfg: SessionConfig) -> tuple[dict | None, list[dict], dic
     memory = mem_rows[0] if mem_rows else None
     activity = build_activity(cfg.lang, memory, reads, sessions, errors)
     activity["vocabulary"] = build_vocabulary(memory, vocab, vocab_results, vocab_sets)
+    activity["assessment"] = levels[0] if levels else None
     return memory, skills, activity
 
 

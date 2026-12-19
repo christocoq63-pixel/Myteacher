@@ -108,10 +108,13 @@ class SessionConfig:
     accent: str = ""  # vide → premier accent de la langue
     speed: float = 1.0  # vitesse de la voix du prof
     scenario: str = ""  # vide → conversation libre ; sinon id de shared/scenarios.json
+    interview: bool = False  # entretien de niveau (3 min) au lieu d'un cours
+    timezone: str = ""  # fuseau horaire du navigateur, pour les rendez-vous
     reading_title: str = ""  # texte lu dans « Lecture » dont l'élève veut discuter
     reading_text: str = ""
     # Chargés au début du cours (jamais envoyés par l'appli) :
     memory: dict | None = None  # carnet du prof sur cet élève (table teacher_memory)
+    schedule: dict | None = None  # planning et prochain rendez-vous (voir schedule.py)
     activity: dict = field(default_factory=dict)  # textes lus et exercices (voir memory.load_context)
     skills: list = field(default_factory=list)  # consignes de l'administrateur (table teacher_skills)
     # Posés par le serveur de jetons (jamais par le client) :
@@ -169,6 +172,10 @@ class SessionConfig:
             cfg.speed = speed
         if data.get("scenario") in SCENARIOS:
             cfg.scenario = data["scenario"]
+        cfg.interview = data.get("interview") is True
+        tz = data.get("timezone")
+        if isinstance(tz, str) and re.fullmatch(r"[A-Za-z0-9_+/-]{1,60}", tz):
+            cfg.timezone = tz
         reading = data.get("reading")
         if isinstance(reading, dict):
             title, text = reading.get("title"), reading.get("text")

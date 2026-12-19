@@ -22,11 +22,13 @@ type Props = {
   selected: string;
   used: UsedTeacher[];
   open: boolean;
+  subtitle: string; // ce que le prof enseigne
   onOpen: () => void;
+  onProfile: () => void;
   onPick: (id: string) => void;
 };
 
-export function TeacherPicker({ selected, used, open, onOpen, onPick }: Props) {
+export function TeacherPicker({ selected, used, open, subtitle, onOpen, onProfile, onPick }: Props) {
   const voiceLabel = (t: Teacher) => (t.gender === 'female' ? 'voix féminine' : 'voix masculine');
   const lessonsWith = (id: string) => used.find((u) => u.id === id)?.lessons ?? 0;
 
@@ -38,9 +40,12 @@ export function TeacherPicker({ selected, used, open, onOpen, onPick }: Props) {
         <TeacherPortrait id={t.id} size={64} />
         <div>
           <b>{t.name}</b>
-          <small>{n > 0 ? `${n} cours ensemble` : voiceLabel(t)}</small>
+          <small>{subtitle}{n > 0 && ` · ${n} cours ensemble`}</small>
         </div>
-        <button type="button" className="secondary" onClick={onOpen}>Changer de prof</button>
+        <div className="my-teacher-actions">
+          <button type="button" className="secondary" onClick={onProfile}>Son profil</button>
+          <button type="button" className="secondary" onClick={onOpen}>Changer de prof</button>
+        </div>
       </section>
     );
   }
