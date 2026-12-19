@@ -4,6 +4,7 @@ import { HeadAudio } from '@met4citizen/headaudio/modules/headaudio.mjs';
 import workletUrl from '@met4citizen/headaudio/dist/headworklet.min.mjs?url';
 import modelUrl from '@met4citizen/headaudio/dist/model-en-mixed.bin?url';
 import { useEffect, useRef, useState } from 'react';
+import { t } from './i18n';
 
 // Avatar 3D calculé sur l'appareil (coût 0 €/min).
 // - TalkingHead affiche le visage (modèle CC0 « mpfb »), clignements,
@@ -89,7 +90,7 @@ export function TeacherAvatar3D({ audioTrack, state, name, onFail }: Props) {
         lipsRef.current = lips;
         setReady(true);
       } catch (e) {
-        console.error('Avatar 3D indisponible, retour au visage 2D', e);
+        console.error(t('Avatar 3D indisponible, retour au visage 2D'), e);
         if (!disposed) onFailRef.current();
       }
     })();
@@ -130,7 +131,7 @@ export function TeacherAvatar3D({ audioTrack, state, name, onFail }: Props) {
   return (
     <div className="avatar3d" role="img" aria-label={`${name}, ${state}`}>
       <div ref={nodeRef} className="avatar3d-canvas" />
-      {!ready && <div className="avatar3d-loading">Chargement de {name}… {progress > 0 ? `${progress} %` : ''}</div>}
+      {!ready && <div className="avatar3d-loading">{t('Chargement de {prof}…', { prof: name })} {progress > 0 ? `${progress} %` : ''}</div>}
     </div>
   );
 }

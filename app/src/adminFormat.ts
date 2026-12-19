@@ -29,3 +29,10 @@ export function duration(seconds: number): string {
 
 export const shortDay = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 export const langLabel = (lang: string | null | undefined) => OPTIONS.lang.options.find((l) => l.value === lang)?.label ?? lang ?? '';
+
+/** Mot de passe facile à recopier : sans 0/O ni 1/l/i. */
+export function newPassword(): string {
+  const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
+  const bytes = crypto.getRandomValues(new Uint32Array(12));
+  return [...bytes].map((n) => letters[n % letters.length]).join('').replace(/(.{4})(?=.)/g, '$1-');
+}

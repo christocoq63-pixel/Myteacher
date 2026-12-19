@@ -1,8 +1,9 @@
 // Dossier d'un élève (administrateur) : temps de travail, mémoire des profs, skills, travaux, prolongation.
 import { useCallback, useEffect, useState } from 'react';
 import { adminCall } from './adminApi';
-import { duration, endedReason, langLabel, shortDay, type StudentRow } from './adminFormat';
-import type { Usage } from './auth';
+import { duration, endedReason, langLabel, newPassword, shortDay, type StudentRow } from './adminFormat';
+import { AdminSend } from './AdminSend';
+import { MIN_PASSWORD, type Usage } from './auth';
 import { teacherById } from './catalog';
 import { CATEGORY_LABELS } from './categories';
 import { type Assessment, LEVEL_LABELS } from './levels';
@@ -277,6 +278,7 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onChange }: {
           </section>
         </>
       )}
+      {!student.me && <ForcePassword key={student.user_id} student={student} />}
       <ResetAccount student={student} onReset={(usage) => {
         if (student.me) return window.location.reload(); // l'appli ouverte a encore les anciens réglages
         onChange({ usage, week_seconds: 0, month_seconds: 0, last_active: null });
@@ -284,6 +286,62 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onChange }: {
         load();
       }} />
     </div>
+  );
+}
+
+/** Nouveau mot de passe choisi par l'administrateur, pour un élève qui n'arrive plus à se connecter. */
+function ForcePassword({ student }: { student: StudentRow }) {
+  const [password, setPassword] = useState<string | null>(null); // null = formulaire fermé
+  const [done, setDone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const who = student.name ?? student.email;
+  const close = () => { setPassword(null); setDone(false); setError(null); };
+
+  const force = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await adminCall('students', { action: 'password', user_id: student.user_id, password });
+      setDone(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card memory-card">
+      <h2>Mot de passe</h2>
+      {password === null ? (
+        <>
+          <p className="muted">Si {who} n’arrive plus à se connecter, choisis un nouveau mot de passe à sa place.</p>
+          <button className="secondary" onClick={() => setPassword(newPassword())}>Forcer un mot de passe</button>
+        </>
+      ) : done ? (
+        <>
+          <p role="status" className="student-ok">✓ Mot de passe changé. Envoie-le maintenant : il ne sera plus affiché ensuite.</p>
+          <AdminSend email={student.email} subject="Ton nouveau mot de passe MyTeacher"
+            message={`Bonjour,\n\nVoici ton nouveau mot de passe MyTeacher.\n${window.location.origin}\n\nE-mail : ${student.email}\nMot de passe : ${password}\n\nTu pourras le changer dans « Mon compte ».`} />
+          <button className="link" onClick={close}>Fermer</button>
+        </>
+      ) : (
+        <form className="reset-form" onSubmit={(e) => { e.preventDefault(); void force(); }}>
+          <p>L’ancien mot de passe de {who} ne marchera plus.</p>
+          <label>Nouveau mot de passe
+            <input name="forced-password" required minLength={MIN_PASSWORD} maxLength={72} autoComplete="off" autoCapitalize="off" spellCheck={false}
+              value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <button type="button" className="link" onClick={() => setPassword(newPassword())}>Proposer un autre mot de passe</button>
+          {error && <p role="alert" className="student-ended">{error}</p>}
+          <div className="reset-actions">
+            <button type="button" className="chip" disabled={busy} onClick={close}>Annuler</button>
+            <button className="danger" disabled={busy}>{busy ? 'Un instant…' : 'Changer le mot de passe'}</button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
 

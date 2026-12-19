@@ -1,6 +1,7 @@
 // Séries de vocabulaire : lecture dans Supabase, révisions espacées, comparaison des réponses.
 // Le contenu est préparé à l'avance (supabase/content) : rien n'est inventé par l'IA ici.
 import { supabase } from './auth';
+import { t } from './i18n';
 
 export type VocabItem = {
   id: string;
@@ -31,7 +32,7 @@ export async function loadVocab(lang: string, level: string): Promise<VocabData>
     supabase.from('vocab_progress').select('item_id, box, wrong, due_at, used_count'),
     supabase.from('vocab_results').select('set_id, score, total'),
   ]);
-  if (sets.error || progress.error || results.error) throw new Error('Séries indisponibles pour le moment.');
+  if (sets.error || progress.error || results.error) throw new Error(t('Séries indisponibles pour le moment.'));
   const best: VocabData['best'] = new Map();
   for (const r of results.data as { set_id: string; score: number; total: number }[]) {
     if (r.score >= (best.get(r.set_id)?.score ?? -1)) best.set(r.set_id, r);

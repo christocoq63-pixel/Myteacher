@@ -4,6 +4,7 @@ import { authHeaders, supabase } from './auth';
 import { CATEGORY_LABELS } from './categories';
 import { useStudyTime } from './studyTime';
 import { hint } from './vocabulary';
+import { low, rich, t } from './i18n';
 
 type Exercise = {
   type: 'fill_blank' | 'transform' | 'translate';
@@ -29,7 +30,7 @@ async function post<T>(url: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok) throw new Error(t(data.error || `HTTP ${res.status}`));
   return data as T;
 }
 
@@ -122,28 +123,27 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
   return (
     <main className="setup exercises">
       <header className="account">
-        <button className="ghost" onClick={onBack}>← Retour</button>
+        <button className="ghost" onClick={onBack}>{t('← Retour')}</button>
       </header>
-      <h1>Exercices <small>{langLabel}</small></h1>
+      <h1>{t('Exercices')} <small>{langLabel}</small></h1>
 
       {error && <p className="card warn">{error}</p>}
 
       {!error && exercises === null && (
-        <p className="card">Je prépare des exercices sur tes fautes récentes…</p>
+        <p className="card">{t('Je prépare des exercices sur tes fautes récentes…')}</p>
       )}
 
       {exercises?.length === 0 && (
         <p className="card">
-          Pas encore de fautes enregistrées en {langLabel.toLowerCase()}. Fais un cours : le prof note tes erreurs
-          pendant que tu parles, et tes exercices apparaîtront ici.
+          {t('Pas encore de fautes enregistrées en {langue}. Fais un cours : le prof note tes erreurs pendant que tu parles, et tes exercices apparaîtront ici.', { langue: low(langLabel) })}
         </p>
       )}
 
       {exercises && exercises.length > 0 && !done && (
         <section className="exercise card">
           <p className="ex-meta">
-            {index + 1} / {exercises.length} · {TYPE_LABELS[exercises[index].type]} ·{' '}
-            {CATEGORY_LABELS[exercises[index].category] ?? exercises[index].category}
+            {index + 1} / {exercises.length} · {t(TYPE_LABELS[exercises[index].type])} ·{' '}
+            {t(CATEGORY_LABELS[exercises[index].category] ?? exercises[index].category)}
           </p>
           <p className="ex-instruction">{exercises[index].instruction}</p>
           <p className="ex-prompt" dir="auto">{exercises[index].prompt}</p>
@@ -158,7 +158,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
               key={`${index}-${firstTry === null ? 1 : 2}`}
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
-              placeholder="Ta réponse"
+              placeholder={t('Ta réponse')}
               disabled={Boolean(verdict) || checking}
               autoFocus
               lang={lang}
@@ -169,25 +169,25 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
             />
             {!verdict ? (
               <button key="check" className="start" disabled={checking || !answer.trim()}>
-                {checking ? 'Vérification…' : firstTry === null ? 'Vérifier' : 'Vérifier mon 2e essai'}
+                {checking ? t('Vérification…') : firstTry === null ? t('Vérifier') : t('Vérifier mon 2e essai')}
               </button>
             ) : (
               // key : nouveau bouton → il prend le focus, et Entrée passe à la suite
               <button key="next" className="start" autoFocus>
-                {index + 1 < exercises.length ? 'Suivant' : 'Voir mon score'}
+                {index + 1 < exercises.length ? t('Suivant') : t('Voir mon score')}
               </button>
             )}
           </form>
           {!verdict && firstTry !== null && (
             <div className="verdict retry" role="status">
-              <b>Pas encore. Il te reste un essai.</b>
-              <p>Tu as écrit « {firstTry} ».</p>
-              <p>Indice : <span dir="auto" lang={lang}>{hint(exercises[index].answer)}</span></p>
+              <b>{t('Pas encore. Il te reste un essai.')}</b>
+              <p>{t('Tu as écrit « {mot} ».', { mot: firstTry })}</p>
+              <p>{rich('Indice : {mot}', { mot: <span dir="auto" lang={lang}>{hint(exercises[index].answer)}</span> })}</p>
             </div>
           )}
           {verdict && (
             <div className={verdict.correct ? 'verdict ok' : 'verdict ko'}>
-              <b>{verdict.correct ? (firstTry === null ? 'Bravo !' : 'Bravo, trouvé au 2e essai !') : `Réponse attendue : ${exercises[index].answer}`}</b>
+              <b>{verdict.correct ? (firstTry === null ? t('Bravo !') : t('Bravo, trouvé au 2e essai !')) : t('Réponse attendue : {mot}', { mot: exercises[index].answer })}</b>
               {verdict.feedback && <p>{verdict.feedback}</p>}
               <p className="ex-rule">{exercises[index].explanation}</p>
             </div>
@@ -202,10 +202,10 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
           </h2>
           <p>
             {score === exercises.length
-              ? 'Parfait ! Ces règles sont acquises.'
-              : 'Continue : refais une série, ou parle avec ton prof pour pratiquer.'}
+              ? t('Parfait ! Ces règles sont acquises.')
+              : t('Continue : refais une série, ou parle avec ton prof pour pratiquer.')}
           </p>
-          <button className="start" onClick={restart}>Nouvelle série</button>
+          <button className="start" onClick={restart}>{t('Nouvelle série')}</button>
         </section>
       )}
     </main>

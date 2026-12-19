@@ -130,8 +130,8 @@ export function createApiHandler(env: Record<string, string | undefined>) {
         if (size > 3_000_000) return send(413, { error: 'Enregistrement trop long.' });
         chunks.push(chunk);
       }
-      const lang = new URL(req.url ?? '', 'http://localhost').searchParams.get('lang');
-      const r = await transcribe(access, env.DEEPGRAM_API_KEY, req.headers.authorization, lang, req.headers['content-type'] ?? '', Buffer.concat(chunks));
+      const query = new URL(req.url ?? '', 'http://localhost').searchParams;
+      const r = await transcribe(access, env.DEEPGRAM_API_KEY, req.headers.authorization, query.get('lang'), query.get('other'), req.headers['content-type'] ?? '', Buffer.concat(chunks));
       return send(r.status, r.body);
     } catch (e) {
       console.error('traducteur', e);

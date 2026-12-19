@@ -1,6 +1,7 @@
 // Comptes des élèves (Supabase Auth, e-mail et mot de passe).
 import { createClient, type Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
+import { t } from './i18n';
 
 // Tolère une URL copiée avec /rest/v1/ à la fin.
 const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/(rest|auth)\/v1\/?$/, '').replace(/\/$/, '');
@@ -89,7 +90,7 @@ const ERRORS: Record<string, string> = {
   email_not_confirmed: 'Confirme d’abord ton adresse : ouvre le lien reçu par e-mail.',
   over_email_send_rate_limit: 'Trop d’e-mails envoyés pour le moment. Réessaie dans une heure.',
   over_request_rate_limit: 'Trop d’essais. Attends quelques minutes, puis réessaie.',
-  too_short: `Choisis un mot de passe de ${MIN_PASSWORD} caractères au moins.`,
+  too_short: 'Choisis un mot de passe de {n} caractères au moins.',
   weak_password: 'Ce mot de passe est trop simple. Choisis-en un plus long.',
   same_password: 'C’est déjà ton mot de passe actuel.',
   user_already_exists: 'Un compte existe déjà avec cette adresse. Connecte-toi.',
@@ -100,12 +101,12 @@ const ERRORS: Record<string, string> = {
   session_not_found: 'Ta session a expiré. Reconnecte-toi.',
 };
 
-/** Erreur de Supabase en français. */
+/** Erreur de Supabase, dans la langue de l'interface. */
 export function authError(err: unknown): string {
   const code = (err as { code?: string } | null)?.code ?? '';
-  if (ERRORS[code]) return ERRORS[code];
+  if (ERRORS[code]) return t(ERRORS[code], { n: MIN_PASSWORD });
   console.warn('compte', err);
-  return 'Ça n’a pas marché. Vérifie ta connexion internet, puis réessaie.';
+  return t('Ça n’a pas marché. Vérifie ta connexion internet, puis réessaie.');
 }
 
 export async function signOut(): Promise<void> {
@@ -132,7 +133,7 @@ export type Usage = {
 export async function fetchUsage(): Promise<{ usage: Usage | null; blocked?: string; second_teacher?: boolean }> {
   const res = await fetch('/api/usage', { headers: await authHeaders() });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok) throw new Error(t(data.error || `HTTP ${res.status}`));
   return data;
 }
 

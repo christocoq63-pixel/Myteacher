@@ -1,6 +1,7 @@
 // Choix de l'apparence : trois looks, puis une couleur du look choisi. Appliqué tout de suite.
 import type { CSSProperties } from 'react';
 import { LOOK, LOOKS, colorKey, readTheme } from './theme';
+import { t } from './i18n';
 
 type Props = { extras: Record<string, string>; onChange: (changes: Record<string, string>) => void };
 
@@ -9,25 +10,25 @@ export function LookPicker({ extras, onChange }: Props) {
   return (
     <>
       <fieldset className="field">
-        <legend>Look de l’appli</legend>
+        <legend>{t('Look de l’appli')}</legend>
         <div className="looks">
           {LOOKS.map((l) => {
             const c = readTheme({ ...extras, [LOOK]: l.id }).color;
             return (
               <button key={l.id} type="button" aria-pressed={l.id === look.id} onClick={() => onChange({ [LOOK]: l.id })}>
                 <LookPreview id={l.id} style={{ '--b': c.brand, '--s': c.soft } as CSSProperties} />
-                <span><b>{l.label}</b><small>{l.hint}</small></span>
+                <span><b>{t(l.label)}</b><small>{t(l.hint)}</small></span>
               </button>
             );
           })}
         </div>
       </fieldset>
       <fieldset className="field">
-        <legend>Couleur</legend>
+        <legend>{t('Couleur')}</legend>
         <div className="swatches">
           {look.colors.map((c) => (
             <button key={c.id} type="button" aria-pressed={c.id === color.id} onClick={() => onChange({ [colorKey(look.id)]: c.id })}>
-              <span style={{ background: `linear-gradient(135deg, ${c.brand} 50%, ${look.id === 'face' ? c.brand : c.soft} 50%)` }} />{c.label}
+              <span style={{ background: `linear-gradient(135deg, ${c.brand} 50%, ${look.id === 'face' ? c.brand : c.soft} 50%)` }} />{t(c.label)}
             </button>
           ))}
         </div>

@@ -4,7 +4,7 @@
 //   POST /api/admin/skills  { action: 'list' | 'create' | 'update' | 'delete', ... }
 //   POST /api/admin/students { action: 'list' } | { action: 'detail', user_id } | { action: 'extend', user_id, days, minutes }
 //                             | { action: 'create', email, password, first_name, last_name } | { action: 'release', user_id, lang }
-//                             | { action: 'reset', user_id }
+//                             | { action: 'reset', user_id } | { action: 'password', user_id, password }
 //   POST /api/admin/settings { action: 'get' } | { action: 'set', llm }
 //   POST /api/admin/memory  { action: 'delete', user_id, teacher }
 //
@@ -234,6 +234,28 @@ async function createStudent(cfg: AccessEnv, body: Record<string, unknown>): Pro
   return { status: 200, body: { student: { user_id: data.id, email, name: `${first} ${last}`.trim(), usage, week_seconds: 0, month_seconds: 0, last_active: null } } };
 }
 
+/** Impose un nouveau mot de passe (élève bloqué). Il n'est ni gardé ni écrit dans les journaux. */
+async function forcePassword(cfg: AccessEnv, me: string, userId: string, value: unknown): Promise<AdminResult> {
+  const password = typeof value === 'string' ? value : '';
+  // Pour son propre compte : « Mon compte », sans risque de se déconnecter ici.
+  if (userId.toLowerCase() === me.toLowerCase()) return { status: 400, body: { error: 'Pour ton propre mot de passe, passe par « Mon compte ».' } };
+  if (password.length < 8 || password.length > 72) return { status: 400, body: { error: 'Choisis un mot de passe de 8 à 72 caractères.' } };
+  const res = await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${userId}`, {
+    method: 'PUT',
+    headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password, email_confirm: true }), // adresse jamais confirmée : il pourra entrer quand même
+  });
+  if (!res.ok) {
+    const { error_code: code } = (await res.json().catch(() => ({}))) as { error_code?: string };
+    if (res.status === 404) return { status: 404, body: { error: 'Élève introuvable.' } };
+    if (code === 'weak_password') return { status: 400, body: { error: 'Ce mot de passe est trop simple. Choisis-en un plus long.' } };
+    console.error('mot de passe imposé', res.status, code);
+    return { status: 502, body: { error: 'Le mot de passe n’a pas pu être changé. Réessaie dans un instant.' } };
+  }
+  console.info('mot de passe imposé', userId, 'par', me);
+  return { status: 200, body: { ok: true } };
+}
+
 type Course = { lang: string; teacher: string };
 
 /** Langues choisies par l'élève (2 au plus) et leurs profs. */
@@ -391,6 +413,10 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
   if (body.action === 'reset') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
     return resetStudent(cfg, me, body.user_id);
+  }
+  if (body.action === 'password') {
+    if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
+    return forcePassword(cfg, me, body.user_id, body.password);
   }
   if (body.action === 'admin') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };

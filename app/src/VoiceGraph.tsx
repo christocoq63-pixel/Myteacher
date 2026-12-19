@@ -5,6 +5,7 @@
 // en continu : le graphique s'adapte à chaque voix, grave ou aiguë.
 
 import { useEffect, useRef, useState } from 'react';
+import { rich, t } from './i18n';
 
 const WINDOW_S = 6; // secondes visibles
 const RANGE_ST = 9; // demi-tons affichés au-dessus et en dessous de la voix habituelle
@@ -185,25 +186,24 @@ export function VoiceGraph({ track }: { track?: MediaStreamTrack }) {
   return (
     <figure className="voice-graph">
       <div className="voice-graph-box">
-        <span className="voice-axis top">plus aigu ↑</span>
-        <span className="voice-axis mid">ta voix normale</span>
-        <span className="voice-axis bottom">plus grave ↓</span>
-        <canvas ref={canvasRef} aria-label="Mélodie de ma voix en direct" />
+        <span className="voice-axis top">{t('plus aigu ↑')}</span>
+        <span className="voice-axis mid">{t('ta voix normale')}</span>
+        <span className="voice-axis bottom">{t('plus grave ↓')}</span>
+        <canvas ref={canvasRef} aria-label={t('Mélodie de ma voix en direct')} />
         <span className="voice-trend" aria-live="polite">
           {!track
-            ? 'Micro coupé'
+            ? t('Micro coupé')
             : trend === 'up'
-              ? '↗ ta voix monte'
+              ? t('↗ ta voix monte')
               : trend === 'down'
-                ? '↘ ta voix descend'
+                ? t('↘ ta voix descend')
                 : trend === 'flat'
-                  ? '→ voix plate'
-                  : 'Parle…'}
+                  ? t('→ voix plate')
+                  : t('Parle…')}
         </span>
       </div>
       <figcaption>
-        Ta voix doit <b>monter</b> à la fin d’une question et <b>descendre</b> à la fin d’une phrase. Une ligne toute plate = voix
-        monotone : imite la musique de la phrase du prof.
+        {rich('Ta voix doit **monter** à la fin d’une question et **descendre** à la fin d’une phrase. Une ligne toute plate = voix monotone : imite la musique de la phrase du prof.')}
       </figcaption>
     </figure>
   );

@@ -7,6 +7,7 @@
 // paragraphe par paragraphe par l'appli. Les clés restent sur le serveur.
 
 import catalog from '../../shared/teachers.json' with { type: 'json' };
+import extra from '../../shared/translator.json' with { type: 'json' };
 import { type AccessEnv, fetchUsage, verifyUser } from './access.ts';
 
 type Voice = { aura?: string; azure: string };
@@ -21,7 +22,11 @@ export type SpeakKeys = { deepgram?: string; azureKey?: string; azureRegion?: st
 
 function pickVoice(lang: string, accent: unknown, teacher: unknown): Voice | null {
   const accents = ACCENTS[lang];
-  if (!accents?.length) return null;
+  if (!accents?.length) {
+    // Langue du traducteur que les profs n'enseignent pas : une voix du même genre que le prof.
+    const l = extra.languages.find((x) => x.id === lang);
+    return l ? { azure: TEACHERS.find((x) => x.id === teacher)?.gender === 'male' ? l.male : l.female } : null;
+  }
   const a = accents.find((x) => x.id === accent) ?? accents[0];
   const t = TEACHERS.find((x) => x.id === teacher) ?? TEACHERS[0];
   const list = a.voices[t.gender] ?? [];

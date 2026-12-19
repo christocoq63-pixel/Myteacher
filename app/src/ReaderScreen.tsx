@@ -5,6 +5,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { authHeaders, supabase } from './auth';
 import { useReadAloud } from './readAloud';
 import { useStudyTime } from './studyTime';
+import { low, t } from './i18n';
 
 const TOPICS: { id: string; label: string }[] = [
   { id: 'travel', label: 'Voyage' },
@@ -30,7 +31,7 @@ async function post<T>(url: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  if (!res.ok) throw new Error(t(data.error || `HTTP ${res.status}`));
   return data as T;
 }
 
@@ -104,7 +105,7 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
 
   const load = useCallback(
     async (req: { topic?: string; query?: string }) => {
-      setLoading('Je cherche un texte…');
+      setLoading(t('Je cherche un texte…'));
       setError(null);
       setPicked(null);
       try {
@@ -126,7 +127,7 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
     if (!article) return;
     setMode('simple');
     if (simple) return;
-    setLoading('Je réécris le texte à ton niveau…');
+    setLoading(t('Je réécris le texte à ton niveau…'));
     try {
       const r = await post<{ text: string }>('/api/reader/simplify', { lang, accent, level, native, title: article.title, text: article.text });
       setSimple(r.text);
@@ -160,7 +161,7 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
         ? err
           ? err.code === '23505'
             ? { ...p, saved: 'dup' }
-            : { ...p, error: `Pas enregistré dans le lexique : ${err.message}` }
+            : { ...p, error: t('Pas enregistré dans le lexique : {erreur}', { erreur: err.message }) }
           : { ...p, saved: 'ok', savedId: (data as { id: number }).id }
         : p,
     );
@@ -218,13 +219,13 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
   return (
     <main className="setup reader">
       <header className="account">
-        <button className="ghost" onClick={onBack}>← Retour</button>
+        <button className="ghost" onClick={onBack}>{t('← Retour')}</button>
       </header>
-      <h1>Lecture <small>{langLabel}</small></h1>
+      <h1>{t('Lecture')} <small>{langLabel}</small></h1>
 
       <div className="tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'read'} className={tab === 'read' ? 'tab on' : 'tab'} onClick={() => setTab('read')}>Lire</button>
-        <button role="tab" aria-selected={tab === 'lexicon'} className={tab === 'lexicon' ? 'tab on' : 'tab'} onClick={() => setTab('lexicon')}>Mon lexique</button>
+        <button role="tab" aria-selected={tab === 'read'} className={tab === 'read' ? 'tab on' : 'tab'} onClick={() => setTab('read')}>{t('Lire')}</button>
+        <button role="tab" aria-selected={tab === 'lexicon'} className={tab === 'lexicon' ? 'tab on' : 'tab'} onClick={() => setTab('lexicon')}>{t('Mon lexique')}</button>
       </div>
 
       {tab === 'lexicon' ? (
@@ -232,44 +233,44 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
       ) : (
         <>
           <div className="topics">
-            {TOPICS.map((t) => (
-              <button key={t.id} className={lastTopic === t.id ? 'chip on' : 'chip'} disabled={Boolean(loading)}
-                onClick={() => { setLastTopic(t.id); void load({ topic: t.id }); }}>
-                {t.label}
+            {TOPICS.map((x) => (
+              <button key={x.id} className={lastTopic === x.id ? 'chip on' : 'chip'} disabled={Boolean(loading)}
+                onClick={() => { setLastTopic(x.id); void load({ topic: x.id }); }}>
+                {t(x.label)}
               </button>
             ))}
           </div>
           <form className="search" onSubmit={(e) => { e.preventDefault(); if (query.trim()) { setLastTopic(null); void load({ query }); } }}>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={`Ou un sujet précis (en ${langLabel.toLowerCase()} ou en français)`} />
-            <button className="secondary" disabled={Boolean(loading) || !query.trim()}>Chercher</button>
+            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('Ou un sujet précis, en {langue}', { langue: low(langLabel) })} />
+            <button className="secondary" disabled={Boolean(loading) || !query.trim()}>{t('Chercher')}</button>
           </form>
 
           {error && <p className="card warn">{error}</p>}
           {loading && <p className="card">{loading}</p>}
-          {!article && !loading && !error && <p className="card">Choisis un sujet : tu liras un vrai texte de Wikipédia en {langLabel.toLowerCase()}. Touche un mot pour sa traduction : il s’ajoute tout seul à ton lexique.</p>}
+          {!article && !loading && !error && <p className="card">{t('Choisis un sujet : tu liras un vrai texte de Wikipédia en {langue}. Touche un mot pour sa traduction : il s’ajoute tout seul à ton lexique.', { langue: low(langLabel) })}</p>}
 
           {article && (
             <article className="card text">
               <h2 dir="auto">{article.title}</h2>
               <div className="modes">
-                <button className={mode === 'original' ? 'chip on' : 'chip'} onClick={() => setMode('original')}>Texte original</button>
-                <button className={mode === 'simple' ? 'chip on' : 'chip'} onClick={() => void showSimple()} disabled={Boolean(loading)}>Version simplifiée</button>
+                <button className={mode === 'original' ? 'chip on' : 'chip'} onClick={() => setMode('original')}>{t('Texte original')}</button>
+                <button className={mode === 'simple' ? 'chip on' : 'chip'} onClick={() => void showSimple()} disabled={Boolean(loading)}>{t('Version simplifiée')}</button>
               </div>
               <div className="read-aloud">
                 {!aloud.state ? (
                   <button className="secondary" onClick={() => void aloud.playFrom(0)} disabled={!paragraphs.length}>
-                    <Icon name="sound" />Écouter le texte lu par {teacherName}
+                    <Icon name="sound" />{t('Écouter le texte lu par {prof}', { prof: teacherName })}
                   </button>
                 ) : (
                   <>
                     {aloud.state.paused ? (
-                      <button className="secondary" onClick={aloud.resume}><Icon name="play" />Reprendre</button>
+                      <button className="secondary" onClick={aloud.resume}><Icon name="play" />{t('Reprendre')}</button>
                     ) : (
-                      <button className="secondary" onClick={aloud.pause} disabled={aloud.state.loading}><Icon name="pause" />Pause</button>
+                      <button className="secondary" onClick={aloud.pause} disabled={aloud.state.loading}><Icon name="pause" />{t('Pause')}</button>
                     )}
-                    <button className="secondary" onClick={aloud.stop}><Icon name="stop" />Arrêter</button>
+                    <button className="secondary" onClick={aloud.stop}><Icon name="stop" />{t('Arrêter')}</button>
                     <span className="muted">
-                      {aloud.state.loading ? 'Préparation de la voix…' : `Paragraphe ${aloud.state.index + 1} / ${paragraphs.length}`}
+                      {aloud.state.loading ? t('Préparation de la voix…') : t('Paragraphe {n} / {total}', { n: aloud.state.index + 1, total: paragraphs.length })}
                     </span>
                   </>
                 )}
@@ -277,23 +278,23 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
               </div>
               {text && <ClickableText paragraphs={paragraphs} active={aloud.state?.index} onWord={(w, s) => void onWord(w, s)} />}
               <p className="source" ref={endRef}>
-                {mode === 'simple' ? 'Adapté de ' : 'Source : '}
-                <a href={article.url} target="_blank" rel="noreferrer">« {article.title} », Wikipédia</a> — licence{' '}
-                <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.fr" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
+                {mode === 'simple' ? t('Adapté de ') : t('Source : ')}
+                <a href={article.url} target="_blank" rel="noreferrer">« {article.title} », {t('Wikipédia')}</a> — {t('licence')}{' '}
+                <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
               </p>
               <div className="discuss">
-                <p>Tu as fini ? Parle de ce texte avec ton prof : questions sur le texte, ton avis, et les mots du texte à réutiliser.</p>
+                <p>{t('Tu as fini ? Parle de ce texte avec ton prof : questions sur le texte, ton avis, et les mots du texte à réutiliser.')}</p>
                 <button className="start" disabled={!canTalk || !text} onClick={() => { aloud.stop(); recordRead(article); if (text) onDiscuss({ title: article.title, text: excerpt(text) }); }}>
-                  <Icon name="chat" />Discuter de ce texte avec {teacherName}
+                  <Icon name="chat" />{t('Discuter de ce texte avec {prof}', { prof: teacherName })}
                 </button>
               </div>
-              {lastTopic && <button className="secondary" onClick={() => void load({ topic: lastTopic })} disabled={Boolean(loading)}>Un autre texte sur ce sujet</button>}
+              {lastTopic && <button className="secondary" onClick={() => void load({ topic: lastTopic })} disabled={Boolean(loading)}>{t('Un autre texte sur ce sujet')}</button>}
             </article>
           )}
 
           {picked && (
-            <aside className="word-card" role="dialog" aria-label={`Le mot ${picked.word}`}>
-              <button className="close ghost" onClick={() => setPicked(null)} aria-label="Fermer"><Icon name="close" /></button>
+            <aside className="word-card" role="dialog" aria-label={picked.word}>
+              <button className="close ghost" onClick={() => setPicked(null)} aria-label={t('Fermer')}><Icon name="close" /></button>
               <h3 dir="auto">{picked.info?.lemma || picked.word}</h3>
               {picked.error && <p className="warn">{picked.error}</p>}
               {!picked.info && !picked.error && <p>…</p>}
@@ -304,12 +305,12 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
                   <p className="example" dir="auto">« {picked.info.example} »</p>
                   {picked.saved === 'ok' && (
                     <p className="saved">
-                      ✓ Ajouté à ton lexique{' '}
-                      <button className="link" onClick={() => void unsave()}>Retirer</button>
+                      {t('✓ Ajouté à ton lexique')}{' '}
+                      <button className="link" onClick={() => void unsave()}>{t('Retirer')}</button>
                     </p>
                   )}
-                  {picked.saved === 'dup' && <p className="saved">✓ Déjà dans ton lexique</p>}
-                  {picked.saved === 'removed' && <p className="saved muted">Retiré du lexique</p>}
+                  {picked.saved === 'dup' && <p className="saved">{t('✓ Déjà dans ton lexique')}</p>}
+                  {picked.saved === 'removed' && <p className="saved muted">{t('Retiré du lexique')}</p>}
                 </>
               )}
             </aside>
@@ -338,8 +339,8 @@ function Lexicon({ lang }: { lang: string }) {
     setItems((list) => list?.filter((x) => x.id !== id) ?? null);
   };
 
-  if (items === null) return <p className="card">Chargement…</p>;
-  if (items.length === 0) return <p className="card">Ton lexique est vide. Pendant la lecture, touche un mot : il s’ajoute ici tout seul.</p>;
+  if (items === null) return <p className="card">{t('Chargement…')}</p>;
+  if (items.length === 0) return <p className="card">{t('Ton lexique est vide. Pendant la lecture, touche un mot : il s’ajoute ici tout seul.')}</p>;
   return (
     <ul className="lexicon">
       {items.map((x) => (
@@ -348,7 +349,7 @@ function Lexicon({ lang }: { lang: string }) {
             <b dir="auto">{x.word}</b> — {x.translation}
             {x.example && <p className="example" dir="auto">« {x.example} »</p>}
           </div>
-          <button className="ghost" onClick={() => void remove(x.id)} aria-label={`Supprimer ${x.word}`}><Icon name="trash" /></button>
+          <button className="ghost" onClick={() => void remove(x.id)} aria-label={t('Supprimer {mot}', { mot: x.word })}><Icon name="trash" /></button>
         </li>
       ))}
     </ul>

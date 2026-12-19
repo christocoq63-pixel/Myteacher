@@ -1,23 +1,15 @@
 // Administration → « Ajouter un élève » : compte, mot de passe, puis le message à lui envoyer.
 import { useState, type FormEvent } from 'react';
 import { adminCall } from './adminApi';
-import type { StudentRow } from './adminFormat';
+import { newPassword, type StudentRow } from './adminFormat';
+import { AdminSend } from './AdminSend';
 import { MIN_PASSWORD } from './auth';
-import { Icon } from './Icon';
-
-/** Mot de passe facile à recopier : sans 0/O ni 1/l/i. */
-function newPassword(): string {
-  const letters = 'abcdefghjkmnpqrstuvwxyz23456789';
-  const bytes = crypto.getRandomValues(new Uint32Array(12));
-  return [...bytes].map((n) => letters[n % letters.length]).join('').replace(/(.{4})(?=.)/g, '$1-');
-}
 
 export function AdminNewStudent({ onBack, onCreated }: { onBack: () => void; onCreated: (s: StudentRow) => void }) {
   const [form, setForm] = useState(() => ({ first_name: '', last_name: '', email: '', password: newPassword() }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState(false);
-  const [copied, setCopied] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -38,21 +30,12 @@ export function AdminNewStudent({ onBack, onCreated }: { onBack: () => void; onC
     const email = form.email.trim().toLowerCase();
     const message = `Bonjour ${form.first_name.trim()},\n\nTon compte MyTeacher est prêt. Ouvre ce lien pour commencer :\n${window.location.origin}\n\n`
       + `E-mail : ${email}\nMot de passe : ${form.password}\n\nTu pourras changer ce mot de passe dans « Mon compte ».`;
-    const copy = () => navigator.clipboard.writeText(message).then(() => setCopied(true), () => setError('Copie impossible : sélectionne le texte à la main.'));
     return (
       <>
         <button className="ghost" onClick={onBack}>← Tous les élèves</button>
         <h2 className="student-name">Compte créé pour {form.first_name.trim()}</h2>
         <p className="lead">Envoie-lui maintenant le lien et son mot de passe. Après cette page, le mot de passe ne sera plus affiché.</p>
-        <p className="card invite-text">{message}</p>
-        <div className="invite-send">
-          <a className="start" href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Ton compte MyTeacher')}&body=${encodeURIComponent(message)}`}>
-            <Icon name="mail" />Envoyer par e-mail
-          </a>
-          <a className="secondary" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><Icon name="chat" />Envoyer par WhatsApp</a>
-          <button className="secondary" onClick={() => void copy()}>{copied ? 'Message copié' : 'Copier le message'}</button>
-        </div>
-        {error && <p className="form-error" role="alert">{error}</p>}
+        <AdminSend email={email} subject="Ton compte MyTeacher" message={message} />
       </>
     );
   }

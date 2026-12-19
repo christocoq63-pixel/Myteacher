@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { Chips } from './Chips';
 import type { Choice } from './choices';
-import { DAYS, type PlanView, bookNext, savePlan, whenLabel } from './studyPlan';
+import { dayNames, type PlanView, bookNext, savePlan, whenLabel } from './studyPlan';
+import { t } from './i18n';
 
 type Props = { view: PlanView; choice: Choice; teacher: string; onChange: (v: PlanView) => void; onDone: () => void };
 
@@ -31,7 +32,7 @@ export function PlanScreen({ view, choice, teacher, onChange, onDone }: Props) {
         setDate(next.next.local.slice(0, 10));
         setHour(next.next.local.slice(11));
       }
-      setNote({ ok: true, text: next.next ? `✓ C’est noté : prochain cours ${whenLabel(next.next.local, next.now_local)}.` : '✓ C’est noté.' });
+      setNote({ ok: true, text: next.next ? t('✓ C’est noté : prochain cours {quand}.', { quand: whenLabel(next.next.local, next.now_local) }) : t('✓ C’est noté.') });
     } catch (e) {
       setNote({ ok: false, text: (e as Error).message });
     } finally {
@@ -41,13 +42,13 @@ export function PlanScreen({ view, choice, teacher, onChange, onDone }: Props) {
 
   return (
     <main className="setup">
-      <header className="account"><button className="ghost" onClick={onDone}>← Retour</button></header>
-      <h1>Mon planning</h1>
-      <p className="lead">{teacher} te conseille 15 minutes tous les jours : court et régulier, c’est ce qui marche le mieux.</p>
+      <header className="account"><button className="ghost" onClick={onDone}>{t('← Retour')}</button></header>
+      <h1>{t('Mon planning')}</h1>
+      <p className="lead">{t('{prof} te conseille 15 minutes tous les jours : court et régulier, c’est ce qui marche le mieux.', { prof: teacher })}</p>
       <fieldset className="field">
-        <legend>Mes jours</legend>
+        <legend>{t('Mes jours')}</legend>
         <div className="chips days">
-          {DAYS.map((name, i) => {
+          {dayNames().map((name, i) => {
             const on = days.includes(i + 1);
             return (
               <button key={name} type="button" className={on ? 'chip selected' : 'chip'} aria-pressed={on} aria-label={name}
@@ -58,23 +59,23 @@ export function PlanScreen({ view, choice, teacher, onChange, onDone }: Props) {
           })}
         </div>
       </fieldset>
-      <label className="field"><span>Heure</span><input type="time" required value={time} onChange={(e) => setTime(e.target.value)} /></label>
-      <Chips label="Durée (minutes)" options={lengths.map((value) => ({ value, label: value }))} value={minutes} onChange={setMinutes} />
-      <Chips label="Rappel 15 minutes avant" options={REMINDERS} value={reminder} onChange={setReminder} />
-      {view.reminders === false && reminder !== 'none' && <p className="muted">L’envoi des rappels n’est pas encore en service. Ton choix est gardé.</p>}
+      <label className="field"><span>{t('Heure')}</span><input type="time" required value={time} onChange={(e) => setTime(e.target.value)} /></label>
+      <Chips label={t('Durée (minutes)')} options={lengths.map((value) => ({ value, label: value }))} value={minutes} onChange={setMinutes} />
+      <Chips label={t('Rappel 15 minutes avant')} options={REMINDERS.map((o) => ({ ...o, label: t(o.label) }))} value={reminder} onChange={setReminder} />
+      {view.reminders === false && reminder !== 'none' && <p className="muted">{t('L’envoi des rappels n’est pas encore en service. Ton choix est gardé.')}</p>}
       {note && <p role="status" className={note.ok ? 'student-ok' : 'form-error'}>{note.text}</p>}
       <button className="start" disabled={busy || !days.length || !time}
         onClick={() => void run(savePlan({ days, time, minutes: Number(minutes), reminder, teacher: choice.teacher, lang: choice.lang, native: choice.native }))}>
-        {busy ? 'Un instant…' : 'Enregistrer mon planning'}
+        {busy ? t('Un instant…') : t('Enregistrer mon planning')}
       </button>
       {plan && (
         <section className="card move-next">
-          <h2>Déplacer seulement le prochain cours</h2>
+          <h2>{t('Déplacer seulement le prochain cours')}</h2>
           <div className="two">
-            <label className="field"><span>Jour</span><input type="date" min={view.now_local.slice(0, 10)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
-            <label className="field"><span>Heure</span><input type="time" value={hour} onChange={(e) => setHour(e.target.value)} /></label>
+            <label className="field"><span>{t('Jour')}</span><input type="date" min={view.now_local.slice(0, 10)} value={date} onChange={(e) => setDate(e.target.value)} /></label>
+            <label className="field"><span>{t('Heure')}</span><input type="time" value={hour} onChange={(e) => setHour(e.target.value)} /></label>
           </div>
-          <button className="secondary" disabled={busy || !date || !hour} onClick={() => void run(bookNext(date, hour))}>Déplacer ce cours</button>
+          <button className="secondary" disabled={busy || !date || !hour} onClick={() => void run(bookNext(date, hour))}>{t('Déplacer ce cours')}</button>
         </section>
       )}
     </main>

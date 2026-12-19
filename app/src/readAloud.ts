@@ -2,6 +2,7 @@
 // Le paragraphe suivant est préparé pendant que le précédent est lu.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authHeaders } from './auth';
+import { t } from './i18n';
 
 export type VoiceParams = { lang: string; accent: string; teacher: string; tts: string; speed: string };
 export type ReadAloudState = { index: number; loading: boolean; paused: boolean } | null;
@@ -14,7 +15,7 @@ async function fetchAudio(params: VoiceParams, text: string): Promise<string> {
   });
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || `HTTP ${res.status}`);
+    throw new Error(t(data.error || `HTTP ${res.status}`));
   }
   return URL.createObjectURL(await res.blob());
 }

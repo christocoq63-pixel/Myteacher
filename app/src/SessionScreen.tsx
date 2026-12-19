@@ -24,6 +24,7 @@ import { TeacherAvatar3D } from './TeacherAvatar3D';
 import { TeacherFace } from './TeacherFace';
 import { scenarioById } from './scenarios';
 import { VoiceGraph } from './VoiceGraph';
+import { locale, rich, t } from './i18n';
 
 export type Reading = { title: string; text: string };
 
@@ -65,7 +66,7 @@ export function SessionScreen({ choice: current, scenario = '', reading = null, 
           body: JSON.stringify({ ...choice, scenario, reading, timezone: timezone() }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        if (!res.ok) throw new Error(t(data.error || `HTTP ${res.status}`));
         if (cancelled) return;
         await room.connect(data.serverUrl, data.token);
         if (!cancelled) setConnected(true);
@@ -93,22 +94,21 @@ export function SessionScreen({ choice: current, scenario = '', reading = null, 
       <div className="session">
         {error ? (
           <div className="card error">
-            <p>Impossible de démarrer le cours : {error}</p>
-            <button onClick={onEnd}>Retour</button>
+            <p>{t('Impossible de démarrer le cours : {erreur}', { erreur: error })}</p>
+            <button onClick={onEnd}>{t('Retour')}</button>
           </div>
         ) : (
           <>
             {micError && (
               <div className="card warn">
-                Micro indisponible ({micError}). Autorisez le micro dans la barre d’adresse du navigateur, puis
-                cliquez sur le bouton micro.
+                {t('Micro indisponible. Autorise-le dans la barre d’adresse du navigateur, puis touche le bouton du micro.')}
               </div>
             )}
             <Classroom choice={choice} speed={current.speed} onSpeed={onSpeed} scenario={scenario} reading={reading} connected={connected} onEnd={onEnd} />
           </>
         )}
         <RoomAudioRenderer />
-        <StartAudio label="Toucher pour activer le son" className="start-audio" />
+        <StartAudio label={t('Toucher pour activer le son')} className="start-audio" />
       </div>
     </RoomContext.Provider>
   );
@@ -145,9 +145,9 @@ function Classroom({
   return (
     <>
       <header className="session-head">
-        <button className="leave" onClick={onEnd}><Icon name="close" size={24} width={2} /><span>Terminer</span></button>
+        <button className="leave" onClick={onEnd}><Icon name="close" size={24} width={2} /><span>{t('Terminer')}</span></button>
         <b>{name}</b>
-        <span role="status">{connected ? STATE_LABEL[state] ?? state : 'Connexion…'}</span>
+        <span role="status">{connected ? t(STATE_LABEL[state] ?? state) : t('Connexion…')}</span>
       </header>
 
       <div className="stage">
@@ -165,17 +165,17 @@ function Classroom({
       <div className="sheet">
         {sc && (
           <p className="scenario-banner">
-            <b>{sc.title}</b> : tu es {sc.user_role_fr}. Dis « stop » pour avoir le retour du prof.
+            {rich('**{titre}** : tu es {role}. Dis « stop » pour avoir le retour du prof.', { titre: t(sc.title), role: t(sc.user_role_fr) })}
           </p>
         )}
-        {reading && <p className="scenario-banner" dir="auto">On parle du texte <b>{reading.title}</b></p>}
+        {reading && <p className="scenario-banner" dir="auto">{t('On parle du texte')} <b>{reading.title}</b></p>}
 
         {/* Zone défilante : le prof reste en haut, la correction et les boutons restent en bas. */}
         <div className="session-scroll"><Transcript name={name} /></div>
         {melody && <VoiceGraph track={microphoneTrack?.track?.mediaStreamTrack} />}
         <CorrectionsPanel />
 
-        <section className="session-options" hidden={!options} aria-label="Réglages du cours">
+        <section className="session-options" hidden={!options} aria-label={t('Réglages du cours')}>
           <SpeedSlider
             value={speed}
             onChange={(v) => {
@@ -193,21 +193,21 @@ function Classroom({
               localStorage.setItem('pref:voiceGraph', melody ? '0' : '1');
             }}
           >
-            {melody ? 'Masquer la mélodie de ma voix' : 'Voir la mélodie de ma voix'}
+            {melody ? t('Masquer la mélodie de ma voix') : t('Voir la mélodie de ma voix')}
           </button>
           <details>
-            <summary>Mesures techniques</summary>
+            <summary>{t('Mesures techniques')}</summary>
             <MetricsPanel />
             <NetworkPanel track={audioTrack?.publication?.track} />
           </details>
         </section>
 
         <footer className="controls">
-          <button className="round big" aria-expanded={options} aria-label={`Réglages, vitesse de la voix : ${speedLabel(speed)}`} onClick={() => setOptions(!options)}>
-            {speed.replace('.', ',')}×
+          <button className="round big" aria-expanded={options} aria-label={t('Réglages, vitesse de la voix : {v}', { v: speedLabel(speed) })} onClick={() => setOptions(!options)}>
+            {Number(speed).toLocaleString(locale())}×
           </button>
           <MicButton enabled={isMicrophoneEnabled} />
-          <button className="round big end" aria-label="Terminer le cours" onClick={onEnd}><Icon name="close" /></button>
+          <button className="round big end" aria-label={t('Terminer le cours')} onClick={onEnd}><Icon name="close" /></button>
         </footer>
       </div>
     </>
@@ -225,13 +225,13 @@ export function MicButton({ enabled }: { enabled: boolean }) {
       <button
         className={enabled ? 'mic on' : 'mic off'}
         style={{ '--level': level } as CSSProperties}
-        aria-label={enabled ? 'Couper le micro' : 'Ouvrir le micro'}
+        aria-label={enabled ? t('Couper le micro') : t('Ouvrir le micro')}
         onClick={() => void localParticipant.setMicrophoneEnabled(!enabled)}
       >
         <Icon name={enabled ? 'mic' : 'micOff'} size={30} width={2} />
-        <span>{enabled ? 'Parle, je t’écoute' : 'Ouvrir le micro'}</span>
+        <span>{enabled ? t('Parle, je t’écoute') : t('Ouvrir le micro')}</span>
       </button>
-      {!enabled && <small>Micro coupé</small>}
+      {!enabled && <small>{t('Micro coupé')}</small>}
     </div>
   );
 }
@@ -255,10 +255,10 @@ function CorrectionsPanel() {
   return (
     <section className="corrections" aria-live="polite">
       <CorrectionLine c={last} />
-      <p className="to-do"><Icon name="pen" size={16} width={2} />Un exercice t’attend après le cours</p>
+      <p className="to-do"><Icon name="pen" size={16} width={2} />{t('Un exercice t’attend après le cours')}</p>
       {before.length > 0 && (
         <details>
-          <summary>Mes autres erreurs ({before.length})</summary>
+          <summary>{t('Mes autres erreurs ({n})', { n: before.length })}</summary>
           {before.map((c, i) => <CorrectionLine key={before.length - i} c={c} />)}
         </details>
       )}
@@ -270,7 +270,7 @@ function CorrectionLine({ c }: { c: Correction }) {
   return (
     <div className="correction">
       <p><bdi className="wrong">{c.original}</bdi> <bdi className="right">{c.correction}</bdi></p>
-      <small>{CATEGORY_LABELS[c.category] ?? c.category}{c.explanation && ` : ${c.explanation}`}</small>
+      <small>{t(CATEGORY_LABELS[c.category] ?? c.category)}{c.explanation && ` : ${c.explanation}`}</small>
     </div>
   );
 }
@@ -282,13 +282,13 @@ export function MicSelect() {
   return (
     <select
       className="mic-select"
-      aria-label="Choisir le micro"
+      aria-label={t('Choisir le micro')}
       value={activeDeviceId}
       onChange={(e) => void setActiveMediaDevice(e.target.value)}
     >
       {devices.map((d, i) => (
         <option key={d.deviceId} value={d.deviceId}>
-          {d.label || `Micro ${i + 1}`}
+          {d.label || t('Micro {n}', { n: i + 1 })}
         </option>
       ))}
     </select>
@@ -304,15 +304,15 @@ function Transcript({ name }: { name: string }) {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [transcriptions]);
 
-  const lastTeacher = transcriptions.findLastIndex((t) => t.participantInfo.identity !== localParticipant.identity);
+  const lastTeacher = transcriptions.findLastIndex((x) => x.participantInfo.identity !== localParticipant.identity);
 
   return (
     <div className="transcript">
-      {transcriptions.map((t, i) => {
-        const mine = t.participantInfo.identity === localParticipant.identity;
+      {transcriptions.map((line, i) => {
+        const mine = line.participantInfo.identity === localParticipant.identity;
         return (
-          <p key={t.streamInfo.id} data-who={mine ? 'Toi' : name} className={mine ? 'line me' : i === lastTeacher ? 'line prof now' : 'line prof'} dir="auto">
-            {t.text}
+          <p key={line.streamInfo.id} data-who={mine ? t('Toi') : name} className={mine ? 'line me' : i === lastTeacher ? 'line prof now' : 'line prof'} dir="auto">
+            {line.text}
           </p>
         );
       })}

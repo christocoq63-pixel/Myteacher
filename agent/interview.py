@@ -114,9 +114,9 @@ Answer with JSON only:
 {{"enough_speech": true or false,
   "comprehension": one of {levels},
   "speaking": one of {levels},
-  "summary": "two encouraging, honest sentences in French addressed to the learner with « tu »: what they can already do, what the lessons will work on",
-  "strengths": ["one or two very short French phrases describing a skill, without quoting the learner"],
-  "to_work_on": ["two or three very short French phrases, concrete"],
+  "summary": "two encouraging, honest sentences in {native} addressed informally to the learner: what they can already do, what the lessons will work on",
+  "strengths": ["one or two very short {native} phrases describing a skill, without quoting the learner"],
+  "to_work_on": ["two or three very short {native} phrases, concrete"],
   "about": ["up to 6 short French sentences in the third person (« L'élève… ») with facts the learner told about themselves: first name, job, city, reason for learning, interests, plans"]}}"""
 
 

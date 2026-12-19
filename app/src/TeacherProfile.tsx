@@ -2,11 +2,12 @@
 import { useState } from 'react';
 import { accentsFor, teacherById } from './catalog';
 import { Chips } from './Chips';
-import { type Choice, OPTIONS } from './choices';
+import { type Choice, langInText, langName, optionsFor } from './choices';
 import { Icon } from './Icon';
 import { playText } from './readAloud';
 import { SpeedSlider } from './SpeedSlider';
 import { TeacherPortrait } from './TeacherPortrait';
+import { rich, t } from './i18n';
 
 const HELLO: Record<string, (name: string) => string> = {
   en: (n) => `Hello! I'm ${n}. I'm looking forward to our lessons together.`,
@@ -32,15 +33,14 @@ type Props = {
 export function TeacherProfile({ choice, lessons, onChange, onDone, onSwitch, setup }: Props) {
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const t = teacherById(choice.teacher);
+  const prof = teacherById(choice.teacher);
   const accents = accentsFor(choice.lang);
-  const langLabel = OPTIONS.lang.options.find((o) => o.value === choice.lang)?.label ?? choice.lang;
 
   const listen = async () => {
     setPlaying(true);
     setError(null);
     try {
-      await playText({ lang: choice.lang, accent: choice.accent, teacher: choice.teacher, tts: choice.tts, speed: choice.speed }, HELLO[choice.lang](t.name));
+      await playText({ lang: choice.lang, accent: choice.accent, teacher: choice.teacher, tts: choice.tts, speed: choice.speed }, HELLO[choice.lang](prof.name));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -50,36 +50,36 @@ export function TeacherProfile({ choice, lessons, onChange, onDone, onSwitch, se
 
   return (
     <main className="setup">
-      <header className="account"><button className="ghost" onClick={onDone}>← Retour</button></header>
+      <header className="account"><button className="ghost" onClick={onDone}>{t('← Retour')}</button></header>
       <section className="teacher-profile">
-        <TeacherPortrait id={t.id} shape="bust" />
+        <TeacherPortrait id={prof.id} shape="bust" />
         <div>
-          <h1>{t.name}</h1>
-          <p className="muted">{lessons > 0 ? `${lessons} cours ensemble` : 'Ton prof particulier'}</p>
-          <button className="link" onClick={onSwitch}>Changer de prof</button>
+          <h1>{prof.name}</h1>
+          <p className="muted">{lessons > 0 ? t('{n} cours ensemble', { n: lessons }) : t('Ton prof particulier')}</p>
+          <button className="link" onClick={onSwitch}>{t('Changer de prof')}</button>
         </div>
       </section>
       {setup ? (
         <>
-          <Chips label={`${t.name} t’enseigne`} options={OPTIONS.lang.options.filter((o) => !setup.taken.includes(o.value))} value={choice.lang} onChange={(lang) => onChange({ lang })} />
-          <p className="muted">Choisis bien : cette langue ne pourra plus être changée. Tu pourras toujours changer de prof.</p>
+          <Chips label={t('{prof} t’enseigne', { prof: prof.name })} options={optionsFor('lang').filter((o) => !setup.taken.includes(o.value) && o.value !== choice.native)} value={choice.lang} onChange={(lang) => onChange({ lang })} />
+          <p className="muted">{t('Choisis bien : cette langue ne pourra plus être changée. Tu pourras toujours changer de prof.')}</p>
         </>
       ) : (
-        <p className="teaches">{t.name} t’enseigne : <b>{langLabel}</b></p>
+        <p className="teaches">{rich('{prof} t’enseigne : **{langue}**', { prof: prof.name, langue: langName(choice.lang) })}</p>
       )}
       {accents.length > 1 && (
-        <Chips label="Accent" options={accents.map((a) => ({ value: a.id, label: a.label }))} value={choice.accent} onChange={(accent) => onChange({ accent })} />
+        <Chips label={t('Accent')} options={accents.map((a) => ({ value: a.id, label: t(a.label) }))} value={choice.accent} onChange={(accent) => onChange({ accent })} />
       )}
-      <Chips label="Voix" options={OPTIONS.tts.options} value={choice.tts} onChange={(tts) => onChange({ tts })} />
+      <Chips label={t('Voix')} options={optionsFor('tts')} value={choice.tts} onChange={(tts) => onChange({ tts })} />
       {choice.tts !== 'elevenlabs' && (
-        <button className="secondary" disabled={playing} onClick={() => void listen()}><Icon name="sound" />{playing ? 'Un instant…' : `Écouter ${t.name}`}</button>
+        <button className="secondary" disabled={playing} onClick={() => void listen()}><Icon name="sound" />{playing ? t('Un instant…') : t('Écouter {prof}', { prof: prof.name })}</button>
       )}
       <SpeedSlider value={choice.speed} onChange={(speed) => onChange({ speed })} />
       {error && <p className="form-error" role="alert">{error}</p>}
-      <Chips label="Apparence pendant le cours" options={OPTIONS.avatar.options} value={choice.avatar} onChange={(avatar) => onChange({ avatar })} />
+      <Chips label={t('Apparence pendant le cours')} options={optionsFor('avatar')} value={choice.avatar} onChange={(avatar) => onChange({ avatar })} />
       {setup
-        ? <button className="start" onClick={setup.onConfirm}>Valider : {langLabel.toLowerCase()} avec {t.name}</button>
-        : <button className="start" onClick={onDone}>C’est bon</button>}
+        ? <button className="start" onClick={setup.onConfirm}>{t('Valider : {langue} avec {prof}', { langue: langInText(choice.lang), prof: prof.name })}</button>
+        : <button className="start" onClick={onDone}>{t('C’est bon')}</button>}
     </main>
   );
 }

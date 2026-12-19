@@ -3,6 +3,7 @@
 import { supabase } from './auth';
 import { TEACHERS, type Teacher, teacherById } from './catalog';
 import { TeacherPortrait } from './TeacherPortrait';
+import { t } from './i18n';
 
 export type UsedTeacher = { id: string; lessons: number };
 
@@ -27,19 +28,19 @@ type Props = {
 };
 
 export function TeacherPicker({ selected, used, exclude, onPick }: Props) {
-  const voiceLabel = (t: Teacher) => (t.gender === 'female' ? 'voix féminine' : 'voix masculine');
+  const voiceLabel = (x: Teacher) => (x.gender === 'female' ? t('voix féminine') : t('voix masculine'));
   const lessonsWith = (id: string) => used.find((u) => u.id === id)?.lessons ?? 0;
 
   const group = (title: string, list: Teacher[]) => (
     <fieldset className="field">
       <legend>{title}</legend>
       <div className="teachers">
-        {list.map((t) => (
-          <button key={t.id} type="button" aria-pressed={selected === t.id} onClick={() => onPick(t.id)}
-            className={selected === t.id ? `teacher-card ${t.gender} selected` : `teacher-card ${t.gender}`}>
-            <TeacherPortrait id={t.id} size={84} />
-            <span className="teacher-name">{t.name}</span>
-            <small>{lessonsWith(t.id) > 0 ? `${lessonsWith(t.id)} cours` : voiceLabel(t)}</small>
+        {list.map((x) => (
+          <button key={x.id} type="button" aria-pressed={selected === x.id} onClick={() => onPick(x.id)}
+            className={selected === x.id ? `teacher-card ${x.gender} selected` : `teacher-card ${x.gender}`}>
+            <TeacherPortrait id={x.id} size={84} />
+            <span className="teacher-name">{x.name}</span>
+            <small>{lessonsWith(x.id) > 0 ? t('{n} cours', { n: lessonsWith(x.id) }) : voiceLabel(x)}</small>
           </button>
         ))}
       </div>
@@ -49,8 +50,8 @@ export function TeacherPicker({ selected, used, exclude, onPick }: Props) {
   const others = TEACHERS.filter((t) => lessonsWith(t.id) === 0 && t.id !== exclude);
   return (
     <>
-      {known.length > 0 && group('Les profs que tu connais', known)}
-      {others.length > 0 && group(known.length > 0 ? 'Les autres profs' : 'Tous les profs', others)}
+      {known.length > 0 && group(t('Les profs que tu connais'), known)}
+      {others.length > 0 && group(known.length > 0 ? t('Les autres profs') : t('Tous les profs'), others)}
     </>
   );
 }

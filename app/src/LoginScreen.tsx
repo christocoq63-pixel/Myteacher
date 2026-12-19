@@ -2,6 +2,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { authError, googleEnabled, linkError, MIN_PASSWORD, requestPasswordReset, signIn, signInWithGoogle, signUp, supabase } from './auth';
 import { PasswordField } from './PasswordField';
+import { pickUi, rich, t } from './i18n';
+import { UiSelect } from './UiLanguage';
 
 type Mode = 'signin' | 'signup' | 'forgot';
 
@@ -61,49 +63,50 @@ export function LoginScreen() {
 
   return (
     <main className="setup login">
+      <header className="account"><UiSelect onPick={pickUi} /></header>
       <h1>MyTeacher</h1>
-      <p className="lead">Ton prof de langue particulier, disponible à toute heure.</p>
+      <p className="lead">{t('Ton prof de langue particulier, disponible à toute heure.')}</p>
       {sent ? (
         <div className="card login-form">
           {mode === 'signup' ? (
             <>
-              <p>Dernière étape : ouvre l’e-mail envoyé à <b>{email}</b> et touche le lien pour confirmer ton adresse.</p>
-              <p>Rien reçu ? Regarde dans les spams. Si tu avais déjà un compte avec cette adresse, connecte-toi ou choisis « Mot de passe oublié ».</p>
+              <p>{rich('Dernière étape : ouvre l’e-mail envoyé à **{email}** et touche le lien pour confirmer ton adresse.', { email })}</p>
+              <p>{t('Rien reçu ? Regarde dans les spams. Si tu avais déjà un compte avec cette adresse, connecte-toi ou choisis « Mot de passe oublié ».')}</p>
             </>
           ) : (
-            <p>Si un compte existe pour <b>{email}</b>, un lien vient d’être envoyé. Ouvre-le pour choisir un nouveau mot de passe. Regarde aussi dans les spams.</p>
+            <p>{rich('Si un compte existe pour **{email}**, un lien vient d’être envoyé. Ouvre-le pour choisir un nouveau mot de passe. Regarde aussi dans les spams.', { email })}</p>
           )}
-          <button className="secondary" onClick={() => go('signin')}>Retour à la connexion</button>
+          <button className="secondary" onClick={() => go('signin')}>{t('Retour à la connexion')}</button>
         </div>
       ) : (
         <form className="card login-form" onSubmit={submit}>
-          <h2>{TITLES[mode]}</h2>
+          <h2>{t(TITLES[mode])}</h2>
           {google && mode !== 'forgot' && (
             <>
               <button type="button" className="google" onClick={() => signInWithGoogle().catch((e) => setError(authError(e)))}>
-                <GoogleLogo /> Continuer avec Google
+                <GoogleLogo /> {t('Continuer avec Google')}
               </button>
-              <p className="or"><span>ou</span></p>
+              <p className="or"><span>{t('ou')}</span></p>
             </>
           )}
           <label className="field">
-            <span>E-mail</span>
-            <input type="email" name="email" required autoComplete="username" autoCapitalize="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="prenom@exemple.com" />
+            <span>{t('E-mail')}</span>
+            <input type="email" name="email" required autoComplete="username" autoCapitalize="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('prenom@exemple.com')} />
           </label>
           {mode !== 'forgot' && (
-            <PasswordField label="Mot de passe" value={password} onChange={setPassword} isNew={mode === 'signup'} />
+            <PasswordField label={t('Mot de passe')} value={password} onChange={setPassword} isNew={mode === 'signup'} />
           )}
-          {mode === 'signup' && <small>{MIN_PASSWORD} caractères au moins. Ton essai gratuit démarre tout de suite.</small>}
-          {mode === 'forgot' && <small>Tu recevras un lien pour choisir un nouveau mot de passe. Pratique aussi si ton compte date d’avant les mots de passe.</small>}
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <button className="start" type="submit" disabled={busy}>{busy ? 'Un instant…' : BUTTONS[mode]}</button>
+          {mode === 'signup' && <small>{t('{n} caractères au moins. Ton essai gratuit démarre tout de suite.', { n: MIN_PASSWORD })}</small>}
+          {mode === 'forgot' && <small>{t('Tu recevras un lien pour choisir un nouveau mot de passe. Pratique aussi si ton compte date d’avant les mots de passe.')}</small>}
+          {error && <p className="form-error" role="alert">{t(error)}</p>}
+          <button className="start" type="submit" disabled={busy}>{busy ? t('Un instant…') : t(BUTTONS[mode])}</button>
           {mode === 'signin' ? (
             <>
-              <button type="button" className="ghost" onClick={() => go('forgot')}>Mot de passe oublié ?</button>
-              <button type="button" className="secondary" onClick={() => go('signup')}>Créer un compte</button>
+              <button type="button" className="ghost" onClick={() => go('forgot')}>{t('Mot de passe oublié ?')}</button>
+              <button type="button" className="secondary" onClick={() => go('signup')}>{t('Créer un compte')}</button>
             </>
           ) : (
-            <button type="button" className="ghost" onClick={() => go('signin')}>J’ai déjà un compte</button>
+            <button type="button" className="ghost" onClick={() => go('signin')}>{t('J’ai déjà un compte')}</button>
           )}
         </form>
       )}

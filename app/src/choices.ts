@@ -1,5 +1,6 @@
 // Options proposées à l'écran de réglage du prototype.
 // Les valeurs doivent correspondre à server/token.ts et agent/config.py.
+import { locale, low, t } from './i18n';
 
 export type Choice = {
   lang: string;
@@ -16,7 +17,7 @@ export type Option = { value: string; label: string; hint?: string };
 
 /** Vitesses acceptées par le serveur : de 0.8 à 1.5, par pas de 0.1. */
 export function speedLabel(v: string): string {
-  return v === '1' ? 'normale' : `×${v.replace('.', ',')}`;
+  return v === '1' ? t('normale') : `×${Number(v).toLocaleString(locale())}`;
 }
 
 export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent' | 'speed'>, { label: string; options: Option[] }> = {
@@ -68,6 +69,15 @@ export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent' | 'speed
     ],
   },
 };
+
+/** Options d'un réglage, dans la langue de l'interface (les langues maternelles restent écrites dans leur propre langue). */
+export const optionsFor = (key: keyof typeof OPTIONS): Option[] =>
+  key === 'native' ? OPTIONS.native.options : OPTIONS[key].options.map((o) => ({ ...o, label: t(o.label), hint: o.hint && t(o.hint) }));
+
+/** Nom d'une langue enseignée, dans la langue de l'interface. */
+export const langName = (id: string) => t(OPTIONS.lang.options.find((o) => o.value === id)?.label ?? id);
+/** Le même, au milieu d'une phrase : « anglais », « English ». */
+export const langInText = (id: string) => low(langName(id));
 
 export const DEFAULT_CHOICE: Choice = {
   lang: 'en',

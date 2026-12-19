@@ -7,10 +7,11 @@ import { AnimatedPortrait } from './AnimatedPortrait';
 import { authHeaders } from './auth';
 import { teacherById } from './catalog';
 import { Icon } from './Icon';
-import { OPTIONS, type Choice } from './choices';
+import { type Choice, langInText, optionsFor } from './choices';
 import { type PlanView, rhythm, timezone, whenLabel } from './studyPlan';
 import { type Assessment, canInterview, INTERVIEW_MINUTES, LEVEL_LABELS } from './levels';
 import { MicButton, MicSelect, STATE_LABEL } from './SessionScreen';
+import { rich, t } from './i18n';
 
 const SECONDS = INTERVIEW_MINUTES * 60;
 
@@ -39,34 +40,34 @@ export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, on
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const teacher = teacherById(choice.teacher).name;
-  const langLabel = OPTIONS.lang.options.find((o) => o.value === choice.lang)?.label.toLowerCase() ?? choice.lang;
+  const langLabel = langInText(choice.lang);
 
   if (result) {
     return (
       <main className="setup interview">
-        <h1>Ton niveau en {langLabel}</h1>
+        <h1>{t('Ton niveau en {langue}', { langue: langLabel })}</h1>
         <div className="card">
-          <p className="level-name">{LEVEL_LABELS[result.level]}</p>
+          <p className="level-name">{t(LEVEL_LABELS[result.level])}</p>
           <dl className="stats">
-            <div><dt>Tu comprends</dt><dd>{result.comprehension}</dd></div>
-            <div><dt>Tu parles</dt><dd>{result.speaking}</dd></div>
+            <div><dt>{t('Tu comprends')}</dt><dd>{result.comprehension}</dd></div>
+            <div><dt>{t('Tu parles')}</dt><dd>{result.speaking}</dd></div>
           </dl>
           <p>{result.summary}</p>
         </div>
         {plan?.next && plan.plan && (
           <div className="card next-lesson">
             <div>
-              <span>Prochain cours{hasTeacher && ` avec ${teacher}`}</span>
+              <span>{hasTeacher ? t('Prochain cours avec {prof}', { prof: teacher }) : t('Prochain cours')}</span>
               <b>{whenLabel(plan.next.local, plan.now_local)}</b>
               <small>{rhythm(plan.plan)}</small>
             </div>
           </div>
         )}
-        {result.strengths.length > 0 && <div className="card"><p><b>Tes points forts</b></p><ul>{result.strengths.map((s) => <li key={s}>{s}</li>)}</ul></div>}
-        {result.to_work_on.length > 0 && <div className="card"><p><b>Ce qu’on va travailler</b></p><ul>{result.to_work_on.map((s) => <li key={s}>{s}</li>)}</ul></div>}
-        <p className="muted">Tes cours sont réglés sur ce niveau. C’est une estimation après une courte conversation : tu peux le changer à tout moment dans « Mon compte ».</p>
-        <button className="start" onClick={onLesson}>{hasTeacher ? 'Commencer un cours' : 'Choisir mon prof'}</button>
-        <button className="secondary" onClick={onClose}>Aller à l’accueil</button>
+        {result.strengths.length > 0 && <div className="card"><p><b>{t('Tes points forts')}</b></p><ul>{result.strengths.map((s) => <li key={s}>{s}</li>)}</ul></div>}
+        {result.to_work_on.length > 0 && <div className="card"><p><b>{t('Ce qu’on va travailler')}</b></p><ul>{result.to_work_on.map((s) => <li key={s}>{s}</li>)}</ul></div>}
+        <p className="muted">{t('Tes cours sont réglés sur ce niveau. C’est une estimation après une courte conversation : tu peux le changer à tout moment dans « Mon compte ».')}</p>
+        <button className="start" onClick={onLesson}>{hasTeacher ? t('Commencer un cours') : t('Choisir mon prof')}</button>
+        <button className="secondary" onClick={onClose}>{t('Aller à l’accueil')}</button>
       </main>
     );
   }
@@ -94,18 +95,18 @@ export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, on
   if (step === 'lang') {
     return (
       <main className="setup interview">
-        <header className="account"><button className="ghost" onClick={onClose}>← Retour</button></header>
-        <h1>Quelle langue veux-tu apprendre ?</h1>
-        <p className="lead">Ton entretien de {INTERVIEW_MINUTES} minutes se fera dans cette langue.</p>
+        <header className="account"><button className="ghost" onClick={onClose}>{t('← Retour')}</button></header>
+        <h1>{t('Quelle langue veux-tu apprendre ?')}</h1>
+        <p className="lead">{t('Ton entretien de {n} minutes se fera dans cette langue.', { n: INTERVIEW_MINUTES })}</p>
         <div className="lang-choice">
-          {OPTIONS.lang.options.map((o) => (
+          {optionsFor('lang').filter((o) => o.value !== choice.native).map((o) => (
             <button key={o.value} type="button" onClick={() => {
               setProblem(null);
               onChange({ lang: o.value });
               if (canInterview(o.value)) setStep('intro');
               else onNoInterview();
             }}>
-              <span>{o.label}{!canInterview(o.value) && <small>sans entretien, tu choisis directement ton prof</small>}</span>
+              <span>{o.label}{!canInterview(o.value) && <small>{t('sans entretien, tu choisis directement ton prof')}</small>}</span>
               <Icon name="arrow" size={20} />
             </button>
           ))}
@@ -116,38 +117,32 @@ export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, on
 
   return (
     <main className="setup interview">
-      <header className="account"><button className="ghost" onClick={hasTeacher ? onClose : () => setStep('lang')}>← Retour</button></header>
-      <h1>{first ? 'Faisons connaissance' : 'Mon entretien de niveau'}</h1>
-      <p className="lead">Parle {INTERVIEW_MINUTES} minutes avec {hasTeacher ? teacher : 'un prof'}. On saura ensuite à quel niveau commencer tes cours{first && ', et tout le menu s’ouvrira'}.{!hasTeacher && ' Tu choisiras ton prof juste après.'}</p>
+      <header className="account"><button className="ghost" onClick={hasTeacher ? onClose : () => setStep('lang')}>{t('← Retour')}</button></header>
+      <h1>{first ? t('Faisons connaissance') : t('Mon entretien de niveau')}</h1>
+      <p className="lead">{t('Parle {n} minutes avec {prof}. On saura ensuite à quel niveau commencer tes cours.', { n: INTERVIEW_MINUTES, prof: hasTeacher ? teacher : t('un prof') })}{first && ` ${t('Tout le menu s’ouvrira.')}`}{!hasTeacher && ` ${t('Tu choisiras ton prof juste après.')}`}</p>
       {problem && <p className="card warn" role="alert">{problem}</p>}
       {!hasTeacher ? (
-        <p className="chosen-lang">Tu veux apprendre : <b>{langLabel}</b> <button className="link" onClick={() => setStep('lang')}>Changer</button></p>
+        <p className="chosen-lang">{t('Tu veux apprendre :')} <b>{langLabel}</b> <button className="link" onClick={() => setStep('lang')}>{t('Changer')}</button></p>
       ) : <label className="field">
-        <span>Je veux apprendre</span>
+        <span>{t('Je veux apprendre')}</span>
         <select value={choice.lang} onChange={(e) => onChange({ lang: e.target.value })}>
-          {OPTIONS.lang.options.filter((o) => canInterview(o.value) && (!langs.length || langs.includes(o.value))).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {optionsFor('lang').filter((o) => canInterview(o.value) && (!langs.length || langs.includes(o.value))).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           {!canInterview(choice.lang) && <option value={choice.lang} disabled>{langLabel}</option>}
         </select>
       </label>}
-      <label className="field">
-        <span>Ma langue</span>
-        <select value={choice.native} onChange={(e) => onChange({ native: e.target.value })}>
-          {OPTIONS.native.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-        </select>
-      </label>
       <div className="card">
         <ul>
-          <li>C’est une discussion, pas un examen : {hasTeacher ? teacher : 'le prof'} ne te corrigera pas.</li>
-          <li>Réponds avec des phrases si tu peux. Si tu ne comprends pas, dis-le.</li>
-          <li>Tu débutes complètement ? Essaie quand même, quelques mots suffisent.</li>
-          <li>Ensuite, vous choisirez ensemble les jours et l’heure de tes cours.</li>
-          <li>Installe-toi au calme et autorise le micro. Ce temps compte dans ton temps de cours.</li>
+          <li>{t('C’est une discussion, pas un examen : {prof} ne te corrigera pas.', { prof: hasTeacher ? teacher : t('le prof') })}</li>
+          <li>{t('Réponds avec des phrases si tu peux. Si tu ne comprends pas, dis-le.')}</li>
+          <li>{t('Tu débutes complètement ? Essaie quand même, quelques mots suffisent.')}</li>
+          <li>{t('Ensuite, vous choisirez ensemble les jours et l’heure de tes cours.')}</li>
+          <li>{t('Installe-toi au calme et autorise le micro. Ce temps compte dans ton temps de cours.')}</li>
         </ul>
       </div>
       <button className="start" disabled={choice.lang === choice.native || !canInterview(choice.lang)} onClick={() => { setProblem(null); setStep('live'); }}>
-        Commencer l’entretien
+        {t('Commencer l’entretien')}
       </button>
-      {choice.lang === choice.native && <p className="form-error">Choisis une langue différente de la tienne.</p>}
+      {choice.lang === choice.native && <p className="form-error">{t('Choisis une langue différente de la tienne.')}</p>}
     </main>
   );
 }
@@ -184,8 +179,8 @@ function Live({ choice: current, teacher, onQuit, onFail, onResult, onPlan, onEn
       // Laisse le prof finir son au revoir, sans dépasser quelques secondes.
       window.setTimeout(() => end(() => {
         if (level) done.current.onEnd(level);
-        else if (data.status === 'insufficient') done.current.onFail('Je ne t’ai pas assez entendu pour trouver ton niveau. Vérifie ton micro et réessaie.');
-        else done.current.onFail('Ton niveau n’a pas pu être calculé. Réessaie dans un instant.');
+        else if (data.status === 'insufficient') done.current.onFail(t('Je ne t’ai pas assez entendu pour trouver ton niveau. Vérifie ton micro et réessaie.'));
+        else done.current.onFail(t('Ton niveau n’a pas pu être calculé. Réessaie dans un instant.'));
       }), 2500);
     });
     room.registerTextStreamHandler('prof.plan', async (reader) => {
@@ -193,7 +188,7 @@ function Live({ choice: current, teacher, onQuit, onFail, onResult, onPlan, onEn
       setPlan(view);
       done.current.onPlan(view);
     });
-    const lost = () => window.setTimeout(() => end(() => level ? done.current.onEnd(level) : done.current.onFail('La connexion a été coupée avant la fin. Tu peux recommencer l’entretien.')), 3000);
+    const lost = () => window.setTimeout(() => end(() => level ? done.current.onEnd(level) : done.current.onFail(t('La connexion a été coupée avant la fin. Tu peux recommencer l’entretien.'))), 3000);
     room.on(RoomEvent.Disconnected, lost);
     void (async () => {
       try {
@@ -203,13 +198,13 @@ function Live({ choice: current, teacher, onQuit, onFail, onResult, onPlan, onEn
           body: JSON.stringify({ ...choice, interview: true, timezone: timezone() }),
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        if (!res.ok) throw new Error(t(data.error || `HTTP ${res.status}`));
         if (over) return;
         await room.connect(data.serverUrl, data.token);
         if (!over) setConnected(true);
         await room.localParticipant.setMicrophoneEnabled(true).catch(() => !over && setMicError(true));
       } catch (e) {
-        end(() => done.current.onFail(`Impossible de démarrer l’entretien : ${e instanceof Error ? e.message : e}`));
+        end(() => done.current.onFail(t('Impossible de démarrer l’entretien : {erreur}', { erreur: e instanceof Error ? e.message : String(e) })));
       }
     })();
     return () => {
@@ -224,10 +219,10 @@ function Live({ choice: current, teacher, onQuit, onFail, onResult, onPlan, onEn
   return (
     <RoomContext.Provider value={room}>
       <div className="session interview">
-        {micError && <div className="card warn">Micro indisponible. Autorise-le dans la barre d’adresse du navigateur, puis touche le bouton du micro.</div>}
+        {micError && <div className="card warn">{t('Micro indisponible. Autorise-le dans la barre d’adresse du navigateur, puis touche le bouton du micro.')}</div>}
         <Conversation teacherId={choice.teacher} teacher={teacher} connected={connected} placed={placed} plan={plan} onQuit={() => placed ? onEnd(placed) : onQuit()} onAbsent={onFail} />
         <RoomAudioRenderer />
-        <StartAudio label="Toucher pour activer le son" className="start-audio" />
+        <StartAudio label={t('Toucher pour activer le son')} className="start-audio" />
       </div>
     </RoomContext.Provider>
   );
@@ -254,7 +249,7 @@ function Conversation({ teacherId, teacher, connected, placed, plan, onQuit, onA
   });
   useEffect(() => {
     if (started || !connected) return;
-    const timer = window.setTimeout(() => absent.current(`${teacher} n’est pas disponible pour le moment. Réessaie dans un instant.`), 25_000);
+    const timer = window.setTimeout(() => absent.current(t('{prof} n’est pas disponible pour le moment. Réessaie dans un instant.', { prof: teacher })), 25_000);
     return () => window.clearTimeout(timer);
   }, [started, connected, teacher]);
 
@@ -274,8 +269,8 @@ function Conversation({ teacherId, teacher, connected, placed, plan, onQuit, onA
   return (
     <>
       <header className="session-head">
-        <button className="ghost" onClick={onQuit}>{placed ? 'Passer' : '← Arrêter'}</button>
-        <span role="status">{connected ? STATE_LABEL[state] ?? state : 'Connexion…'}</span>
+        <button className="ghost" onClick={onQuit}>{placed ? t('Passer') : t('← Arrêter')}</button>
+        <span role="status">{connected ? t(STATE_LABEL[state] ?? state) : t('Connexion…')}</span>
       </header>
       <div className="stage">
         <AnimatedPortrait teacher={teacherId} name={teacher} state={state} track={audioTrack?.publication?.track?.mediaStreamTrack} />
@@ -283,11 +278,11 @@ function Conversation({ teacherId, teacher, connected, placed, plan, onQuit, onA
       <div className="sheet">
       <div className="session-scroll">
         {placed ? <PlanningNote teacher={teacher} placed={placed} plan={plan} /> : <>
-        <div className="interview-time" role="progressbar" aria-label="Temps écoulé" aria-valuemin={0} aria-valuemax={SECONDS} aria-valuenow={Math.min(SECONDS, Math.round(elapsed))}>
+        <div className="interview-time" role="progressbar" aria-label={t('Temps écoulé')} aria-valuemin={0} aria-valuemax={SECONDS} aria-valuenow={Math.min(SECONDS, Math.round(elapsed))}>
           <div style={{ width: `${Math.min(100, (elapsed / SECONDS) * 100)}%` }} />
         </div>
         <p className="interview-note" role="status">
-          {ending ? 'Je calcule ton niveau…' : started ? `Encore ${Math.floor(left / 60)} min ${String(left % 60).padStart(2, '0')}` : `${teacher} arrive…`}
+          {ending ? t('Je calcule ton niveau…') : started ? t('Encore {temps}', { temps: `${Math.floor(left / 60)} min ${String(left % 60).padStart(2, '0')}` }) : t('{prof} arrive…', { prof: teacher })}
         </p>
         </>}
       </div>
@@ -303,7 +298,7 @@ function Conversation({ teacherId, teacher, connected, placed, plan, onQuit, onA
               void localParticipant.sendText('1', { topic: 'prof.finish' }).catch(() => setFinishing(false));
             }}
           >
-            {placed ? 'Terminer' : 'J’ai fini'}
+            {placed ? t('Terminer') : t('J’ai fini')}
           </button>
         </footer>
       </div>
@@ -315,19 +310,19 @@ function Conversation({ teacherId, teacher, connected, placed, plan, onQuit, onA
 function PlanningNote({ teacher, placed, plan }: { teacher: string; placed: Assessment; plan: PlanView | null }) {
   return (
     <>
-      <p className="interview-note">Ton niveau : <b>{LEVEL_LABELS[placed.level]}</b> (tu comprends {placed.comprehension}, tu parles {placed.speaking})</p>
+      <p className="interview-note">{rich('Ton niveau : **{niveau}** (tu comprends {a}, tu parles {b})', { niveau: t(LEVEL_LABELS[placed.level]), a: placed.comprehension, b: placed.speaking })}</p>
       <div className="card next-lesson" role="status">
         {plan?.plan ? (
           <div>
-            <span>C’est noté</span>
-            <b>{plan.next ? whenLabel(plan.next.local, plan.now_local) : 'Pas de rendez-vous'}</b>
+            <span>{t('C’est noté')}</span>
+            <b>{plan.next ? whenLabel(plan.next.local, plan.now_local) : t('Pas de rendez-vous')}</b>
             <small>{rhythm(plan.plan)}</small>
           </div>
         ) : (
           <div>
-            <span>Votre planning</span>
-            <b>Réponds à {teacher}</b>
-            <small>Dis quels jours, à quelle heure et combien de temps te conviennent.</small>
+            <span>{t('Votre planning')}</span>
+            <b>{t('Réponds à {prof}', { prof: teacher })}</b>
+            <small>{t('Dis quels jours, à quelle heure et combien de temps te conviennent.')}</small>
           </div>
         )}
       </div>
