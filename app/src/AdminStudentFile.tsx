@@ -1,0 +1,205 @@
+// Dossier d'un élève (administrateur) : temps de travail, mémoire des profs, skills, travaux, prolongation.
+import { useEffect, useState } from 'react';
+import { adminCall } from './adminApi';
+import { duration, endedReason, langLabel, shortDay, type StudentRow } from './adminFormat';
+import type { Usage } from './auth';
+import { teacherById } from './catalog';
+import { CATEGORY_LABELS } from './categories';
+import { countryName, type StudentDetails } from './studentDetails';
+import { type DayWork, WorkChart } from './WorkChart';
+
+type Notebook = { teacher: string; summary: string; facts: string[]; last_topics: string; follow_up: string; lessons_count: number; last_lesson_at: string | null };
+type Detail = {
+  details: StudentDetails | null;
+  lessons: { started_at: string; seconds: number; cost_usd: number | null; teacher: string | null; lang: string | null }[];
+  study: { ended_at: string; seconds: number; activity: 'exercises' | 'reading' | 'vocabulary' }[];
+  notebooks: Notebook[];
+  skills: { id: number; title: string; instructions: string; teacher: string | null; lang: string | null }[];
+  exercises: { lang: string; score: number; total: number; created_at: string }[];
+  readings: { lang: string; title: string; read_at: string }[];
+  vocabulary: { title: string; score: number; total: number; created_at: string }[];
+  words: { learned: number; used: number };
+  errors: { category: string; count: number }[];
+};
+
+const DAYS = 30;
+
+/** Temps par jour sur les 30 derniers jours, dans le fuseau de l'administrateur. */
+function byDay(d: Detail): DayWork[] {
+  const key = (t: Date) => `${t.getFullYear()}-${t.getMonth()}-${t.getDate()}`;
+  const today = new Date();
+  const days = Array.from({ length: DAYS }, (_, i): DayWork => ({
+    date: new Date(today.getFullYear(), today.getMonth(), today.getDate() - (DAYS - 1 - i)),
+    lessons: 0, exercises: 0, reading: 0, vocabulary: 0,
+  }));
+  const index = new Map(days.map((x) => [key(x.date), x]));
+  for (const l of d.lessons) {
+    const day = index.get(key(new Date(l.started_at)));
+    if (day) day.lessons += l.seconds;
+  }
+  for (const s of d.study) {
+    const day = index.get(key(new Date(s.ended_at)));
+    if (day) day[s.activity] += s.seconds;
+  }
+  return days;
+}
+
+export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
+  student: StudentRow;
+  onBack: () => void;
+  onOpenSkills: () => void;
+  onUsage: (usage: Usage) => void;
+}) {
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const userId = student.user_id;
+
+  useEffect(() => {
+    adminCall<Detail>('students', { action: 'detail', user_id: userId })
+      .then(setDetail)
+      .catch((e: Error) => setError(e.message));
+  }, [userId]);
+
+  const forget = async (teacher: string) => {
+    if (!window.confirm(`Effacer pour toujours ce que ${teacherById(teacher).name} sait de ${student.email} ?`)) return;
+    try {
+      await adminCall('memory', { action: 'delete', user_id: userId, teacher });
+      setDetail((d) => d && { ...d, notebooks: d.notebooks.filter((n) => n.teacher !== teacher) });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  const total = detail ? detail.lessons.reduce((n, l) => n + l.seconds, 0) + detail.study.reduce((n, s) => n + s.seconds, 0) : 0;
+  const cost = detail?.lessons.reduce((n, l) => n + (Number(l.cost_usd) || 0), 0) ?? 0;
+
+  return (
+    <div className="student-file">
+      <button className="ghost" onClick={onBack}>← Tous les élèves</button>
+      <h2 className="student-name">{student.name ?? student.email}</h2>
+      {error && <p className="card warn">{error}</p>}
+      <Entitlement student={student} onUsage={onUsage} />
+      {!detail && !error && <p className="card">Chargement…</p>}
+      {detail && (
+        <>
+          <section className="card memory-card">
+            <h2>Fiche</h2>
+            <p><a href={`mailto:${student.email}`}>{student.email}</a></p>
+            {detail.details ? (
+              <>
+                <p><a href={`tel:${detail.details.phone.replace(/[^+\d]/g, '')}`}>{detail.details.phone}</a></p>
+                <p>{detail.details.address}<br />{detail.details.postal_code} {detail.details.city}<br />{countryName(detail.details.country)}</p>
+              </>
+            ) : (
+              <p className="muted">Fiche pas encore remplie : elle sera demandée à sa prochaine connexion.</p>
+            )}
+          </section>
+          <section className="card memory-card">
+            <h2>Temps de travail</h2>
+            <dl className="stats">
+              <div><dt>Au total</dt><dd>{duration(total)}</dd></div>
+              <div><dt>Cours avec un prof</dt><dd>{detail.lessons.length}</dd></div>
+              <div><dt>Durée moyenne d’un cours</dt><dd>{detail.lessons.length ? duration(detail.lessons.reduce((n, l) => n + l.seconds, 0) / detail.lessons.length) : '–'}</dd></div>
+              <div><dt>Coût des cours</dt><dd>{cost.toLocaleString('fr-FR', { style: 'currency', currency: 'USD' })}</dd></div>
+            </dl>
+            <WorkChart days={byDay(detail)} />
+            {detail.lessons.length > 0 && (
+              <details>
+                <summary>Les derniers cours</summary>
+                <ul>
+                  {detail.lessons.slice(0, 15).map((l) => (
+                    <li key={l.started_at}>
+                      {shortDay(l.started_at)} : {duration(l.seconds)}{l.teacher ? ` avec ${teacherById(l.teacher).name}` : ''}{l.lang ? `, ${langLabel(l.lang).toLowerCase()}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
+
+          <section className="card memory-card">
+            <h2>Ce que les profs savent</h2>
+            {detail.notebooks.length === 0 && <p className="muted">Aucun carnet : il se remplit à la fin du premier cours.</p>}
+            {detail.notebooks.map((n, i) => (
+              <details key={n.teacher} open={i === 0}>
+                <summary>
+                  <b>{teacherById(n.teacher).name}</b> · {n.lessons_count} cours{n.last_lesson_at ? ` · dernier le ${shortDay(n.last_lesson_at)}` : ''}
+                </summary>
+                {n.summary && <p>{n.summary}</p>}
+                {n.facts?.length > 0 && <ul>{n.facts.map((f, j) => <li key={j}>{f}</li>)}</ul>}
+                {n.last_topics && <p className="muted"><b>Derniers sujets :</b> {n.last_topics}</p>}
+                {n.follow_up && <p className="muted"><b>À reprendre :</b> {n.follow_up}</p>}
+                <button className="link danger-link" onClick={() => void forget(n.teacher)}>Effacer ce carnet</button>
+              </details>
+            ))}
+          </section>
+
+          <section className="card memory-card">
+            <h2>Skills actives dans ses cours</h2>
+            {detail.skills.length === 0 && <p className="muted">Aucune skill active pour les profs et les langues de cet élève.</p>}
+            {detail.skills.map((s) => (
+              <details key={s.id}>
+                <summary><b>{s.title}</b> · {s.teacher ? teacherById(s.teacher).name : 'tous les profs'} · {s.lang ? langLabel(s.lang) : 'toutes les langues'}</summary>
+                <p>{s.instructions}</p>
+              </details>
+            ))}
+            <button className="link" onClick={onOpenSkills}>Gérer les skills</button>
+          </section>
+
+          <section className="card memory-card">
+            <h2>Travail et difficultés</h2>
+            <p><b>Vocabulaire :</b> {detail.words.learned} mots travaillés, {detail.words.used} déjà employés en cours.</p>
+            {detail.vocabulary.length > 0 && <p className="muted">{detail.vocabulary.slice(0, 8).map((v) => `${v.title} ${v.score}/${v.total} (${shortDay(v.created_at)})`).join(', ')}</p>}
+            <p><b>Exercices :</b> {detail.exercises.length ? detail.exercises.slice(0, 8).map((e) => `${e.score}/${e.total} en ${langLabel(e.lang).toLowerCase()} (${shortDay(e.created_at)})`).join(', ') : 'aucun'}</p>
+            <p><b>Textes lus :</b> {detail.readings.length ? detail.readings.slice(0, 8).map((r) => `${r.title} (${shortDay(r.read_at)})`).join(', ') : 'aucun'}</p>
+            <p><b>Fautes les plus fréquentes :</b> {detail.errors.length ? detail.errors.slice(0, 5).map((e) => `${CATEGORY_LABELS[e.category] ?? e.category} (${e.count})`).join(', ') : 'aucune relevée'}</p>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Entitlement({ student, onUsage }: { student: StudentRow; onUsage: (usage: Usage) => void }) {
+  const [days, setDays] = useState('7');
+  const [minutes, setMinutes] = useState('60');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const u = student.usage;
+  const ended = endedReason(u);
+
+  const extend = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await adminCall<{ usage: Usage }>('students', { action: 'extend', user_id: student.user_id, days: Number(days), minutes: Number(minutes) });
+      onUsage(r.usage);
+      setNote({ ok: true, text: '✓ Temps prolongé, à partir du prochain cours' });
+    } catch (e) {
+      setNote({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card memory-card">
+      <h2>Temps de cours restant</h2>
+      {u && (
+        <p>
+          {u.plan === 'trial' ? 'Essai gratuit' : 'Abonnement'} · {Math.floor(u.minutes_left)} min restantes sur {u.minutes_quota} · jusqu’au{' '}
+          {new Date(u.period_end).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+        </p>
+      )}
+      {ended && <p className="student-ended">Bloqué : {ended}</p>}
+      {u && (
+        <form className="extend" onSubmit={(e) => { e.preventDefault(); void extend(); }}>
+          <label>Jours à ajouter<input type="number" min={0} max={366} required value={days} onChange={(e) => setDays(e.target.value)} /></label>
+          <label>Minutes à ajouter<input type="number" min={0} max={6000} required value={minutes} onChange={(e) => setMinutes(e.target.value)} /></label>
+          <button className="start" disabled={busy || Number(days) + Number(minutes) <= 0}>{busy ? 'Un instant…' : 'Prolonger'}</button>
+        </form>
+      )}
+      {note && <p role="status" className={note.ok ? 'student-ok' : 'student-ended'}>{note.text}</p>}
+    </section>
+  );
+}

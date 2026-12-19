@@ -1,0 +1,203 @@
+// Séries de vocabulaire et d'expressions, anglais C1 (contenu original MyTeacher).
+// # identifiant | genre (word / expression) | titre
+// terme | traduction | définition en anglais | phrase avec {réponse/variante} | note facultative
+
+# en-c1-w01 | word | Travail et carrière
+redundancy | un licenciement économique | losing your job because the employer no longer needs you | When the factory closed, two hundred workers were offered voluntary {redundancy} and a cash payment. | Surtout britannique ; en américain : layoff.
+to delegate | déléguer | to give part of your work or authority to someone else | Good managers learn to {delegate} tasks instead of doing everything themselves. |
+tedious | fastidieux, ennuyeux | long, slow and boring | Entering the data by hand is {tedious}, but it has to be done. |
+a perk | un avantage (en plus du salaire) | an extra benefit that comes with a job | Free train travel is one {perk} of working for the railway. |
+to oversee | superviser | to be in charge of a job and check that it is done properly | She was hired to {oversee} the construction of the new hospital. |
+burnout | l'épuisement professionnel | extreme tiredness caused by working too hard for too long | After three years of sixty-hour weeks, he was suffering from {burnout}. |
+a track record | un bilan, des résultats passés | all the past successes or failures of a person or company | The agency has an excellent track {record} of finding jobs for graduates. |
+versatile | polyvalent | able to do many different things well | We need a {versatile} designer who can also write and edit video. | Faux ami : ne veut pas dire « versatile » (changeant).
+
+# en-c1-w02 | word | Débattre et convaincre
+compelling | convaincant, captivant | so strong or interesting that you have to believe it or pay attention | It is such a {compelling} story that I read the whole book in one night. |
+flawed | qui comporte des failles, bancal | containing mistakes or weaknesses | The study was deeply {flawed}: only ten people took part in it. |
+to concede | concéder, admettre (à contrecœur) | to admit, often unwillingly, that something is true or that you have lost | After losing in every region, the candidate was forced to {concede} defeat. |
+to undermine | saper, fragiliser | to make something gradually weaker | Constant criticism can {undermine} a child's confidence. |
+a premise | une prémisse, un postulat | an idea on which an argument is based | Your whole argument rests on the {premise/premiss} that people always act rationally. |
+to refute | réfuter | to prove that a statement is wrong | He produced the original documents to {refute} the accusation. |
+contentious | controversé, sujet à polémique | causing a lot of disagreement | Raising the retirement age remains a highly {contentious} issue. |
+biased | partial, de parti pris | unfairly favouring one side | The newspaper's coverage of the election was clearly {biased/biassed} in favour of the government. |
+
+# en-c1-w03 | word | Caractère et émotions
+resilient | résilient, qui rebondit | able to recover quickly after something difficult | Children are often more {resilient} than we think and soon recover from setbacks. |
+apprehensive | un peu inquiet, plein d'appréhension | slightly nervous about something that is going to happen | She felt {apprehensive} about moving to a city where she knew nobody. |
+gullible | crédule, naïf | too ready to believe what other people say | He is so {gullible} that he believed the email about a prize of a million pounds. |
+elated | fou de joie | extremely happy and excited | They were {elated} when they heard that the baby was healthy. |
+considerate | attentionné, prévenant | careful not to upset or disturb other people | It was {considerate} of you to turn the music down while I was working. |
+resentment | la rancœur, le ressentiment | anger about something that you think is unfair | There was deep {resentment} among the staff after the bonuses were cancelled. |
+aloof | distant, froid | not friendly or not willing to take part | At first he seemed cold and {aloof}, but he was simply shy. |
+to dread | redouter | to strongly dislike the thought of something in the future, or be very afraid of it | I {dread} Monday mornings, when three hundred emails are waiting for me. |
+
+# en-c1-w04 | word | Argent et économie
+affluent | aisé, riche | wealthy, with a comfortable way of life | They live in an {affluent} suburb full of large houses and expensive cars. |
+thrifty | économe | careful not to waste money | My {thrifty} grandmother never threw away anything that could be repaired. |
+to squander | gaspiller, dilapider | to waste money, time or an opportunity | It took him only two years to {squander} his inheritance on cars and gambling. |
+to allocate | allouer, attribuer | to officially give something for a particular purpose | The council decided to {allocate} more money to public libraries. |
+lucrative | lucratif | bringing in a large profit or a very good salary | He left teaching for a more {lucrative} career in finance. |
+a downturn | un ralentissement, une baisse d'activité | a period when business or the economy becomes less successful | Many small shops closed during the sharp economic {downturn} of 2008. |
+revenue | les recettes, le chiffre d'affaires | the money that a company or government receives | Advertising accounts for most of the website's {revenue}. | Pour le revenu d'une personne, on dit plutôt income.
+to curb | freiner, limiter | to control or limit something harmful | The government introduced new laws to {curb} the sale of alcohol to teenagers. |
+
+# en-c1-w05 | word | Science et technologie
+a breakthrough | une percée, une avancée majeure | an important discovery, often after a lot of work | Scientists have announced a {breakthrough} in the treatment of malaria. |
+obsolete | obsolète | no longer used because something newer exists | Streaming services have made DVD players almost {obsolete/outdated}. |
+to tamper with | trafiquer, falsifier | to touch or change something without permission, often to damage it | The trial was stopped because someone had {tampered} with the evidence. |
+cutting-edge | à la pointe, de pointe | using the newest and most advanced methods | The laboratory is equipped with {cutting-edge/cutting edge} technology. |
+to harness | exploiter, tirer parti de (une énergie) | to control something and use its power | Engineers are looking for better ways to {harness} the energy of the tides. |
+a glitch | un bug, un pépin technique | a small, temporary technical problem | A {glitch} in the booking system sold the same seat to three passengers. |
+seamless | fluide, sans accroc | happening without any interruptions or problems | The switch to the new system was so {seamless} that users did not even notice it. |
+to streamline | rationaliser, simplifier | to make a process simpler and more efficient | The new software will {streamline} the way we handle orders. |
+
+# en-c1-w06 | word | Environnement
+to deplete | épuiser, appauvrir | to reduce the amount of something until little is left | Underground water reserves are being {depleted} faster than the rain can fill them. |
+arid | aride | very dry because there is little rain | Only a few tough plants can survive in this {arid} region. |
+pristine | intact, immaculé | completely clean and not damaged by people | Thanks to strict protection, the beach is still {pristine}: there is not a single piece of litter on it. |
+sustainable | durable | able to continue without damaging the environment | Buying less and repairing more is part of a {sustainable} lifestyle. |
+landfill | une décharge | a place where rubbish is buried under the ground | Most of this plastic will not be recycled: it will end up in {landfill}. |
+to mitigate | atténuer | to make something less harmful or serious | Planting trees can help to {mitigate/minimise/minimize/moderate} the effects of heatwaves in cities. |
+scarce | rare, insuffisant | not available in large enough quantities | During the siege, food was so {scarce} that people ate grass. |
+a habitat | un habitat naturel | the natural home of a plant or animal | Building the motorway would destroy the natural {habitat} of these frogs. |
+
+# en-c1-w07 | word | Santé et bien-être
+sedentary | sédentaire | involving a lot of sitting and little exercise | Office workers with a {sedentary} lifestyle should try to walk every day. |
+to alleviate | soulager, atténuer | to make pain or a problem less severe | This cream will {alleviate} the itching, but it will not cure the allergy. |
+debilitating | invalidant, débilitant | causing an illness or weakness that makes normal daily life difficult | She suffers from {debilitating} migraines that keep her in bed for days. |
+adverse | indésirable, défavorable | unfavourable, often used about conditions or the unwanted effects of a drug | The drug is safe for most patients and has very few {adverse} effects. |
+detrimental | nuisible, préjudiciable | having a damaging effect on something | Lack of sleep is {detrimental/deleterious} to your memory. |
+strenuous | intense, éprouvant | needing a lot of physical effort | Avoid {strenuous} exercise, such as running, for two weeks after the operation. |
+to thrive | s'épanouir, prospérer | to grow, develop or succeed very well | Some people {thrive} under pressure, while others become ill. |
+frail | frêle, fragile | weak and easily hurt, especially because of old age | My great-grandfather is ninety-six and too {frail} to climb the stairs. |
+
+# en-c1-w08 | word | Médias et société
+to portray | dépeindre, incarner | to describe or show someone in a particular way, or to play them in a film | In her next film, the actress will {portray} Queen Victoria, a role she has dreamed of for years. |
+misleading | trompeur | giving a wrong idea | The headline was {misleading}: the article said exactly the opposite. |
+widespread | répandu, généralisé | existing in many places or among many people | There is {widespread} support for the strike across the whole country. |
+a backlash | un retour de bâton, une vive réaction | a strong negative reaction by many people | The decision to ban dogs from the park provoked a {backlash} on social media. |
+outspoken | qui a son franc-parler | saying openly what you think, even if it shocks people | She is an {outspoken} critic of the government and never hides her opinions. |
+scrutiny | un examen minutieux | careful and detailed examination | The senator's private life has come under intense {scrutiny} in the press. |
+to foster | favoriser, encourager | to help something develop over time | Team sports can {foster} a sense of belonging. |
+a hoax | un canular | a trick that makes people believe something false | The bomb threat turned out to be a {hoax}, and the school reopened the same day. |
+
+# en-c1-w09 | word | Justice et politique
+a loophole | une faille juridique | a gap in a law that allows people to avoid it legally | The company used a legal {loophole} to avoid paying tax. |
+to enforce | faire respecter, appliquer (une loi) | to make people obey a law or rule | The police do not have enough officers to {enforce} the new speed limit. |
+accountable | responsable, qui doit rendre des comptes | having to explain your actions and accept responsibility | Politicians must be held {accountable} for their decisions. |
+a landslide | une victoire écrasante | an election win by a very large number of votes | The party won by a {landslide}, taking eighty per cent of the seats. | Sens premier : un glissement de terrain.
+to overturn | annuler, infirmer (une décision) | to officially decide that a legal decision was wrong | The appeal court may {overturn/overrule} the verdict. |
+a deterrent | un moyen de dissuasion | something that makes people less likely to do something | Cameras are supposed to act as a {deterrent} to thieves. |
+grassroots | de terrain, de la base | involving ordinary people rather than leaders | The campaign began as a {grassroots/grass-roots} movement of local parents. |
+to abolish | abolir | to officially end a law or system | Many countries decided to {abolish} the death penalty in the twentieth century. |
+
+# en-c1-w10 | word | Nuancer et préciser
+subtle | subtil, discret | not obvious and difficult to notice | Her humour is very {subtle}: you have to listen carefully to catch the irony. |
+to exacerbate | aggraver, exacerber | to make a bad situation worse | Shouting will only {exacerbate} the conflict. |
+negligible | négligeable | so small that it is not important | The difference in price is {negligible}: only two pence. |
+to fluctuate | fluctuer | to change often, going up and down | Fruit prices {fluctuate} from one season to the next. |
+staggering | stupéfiant, ahurissant | extremely surprising, especially because it is so large | The bridge cost a {staggering/stupendous} nine billion pounds. |
+to dwindle | diminuer peu à peu | to become gradually smaller in size or number | Once the factory closed, the population of the village began to {dwindle} away to almost nothing. |
+tangible | tangible, concret | clear enough to be seen or measured | After a year of talks, there has been no {tangible} progress, only promises. |
+to entail | impliquer, entraîner | to involve something as a necessary part or result | What exactly does the job {entail}? Will I have to travel? |
+
+# en-c1-e01 | expression | Au bureau
+to cut corners | bâcler, rogner sur la qualité | to do something in the easiest or cheapest way, not the best way | The builders cut {corners} to finish early, and now the roof leaks. |
+to get the ball rolling | lancer les choses | to make something start | Let's get the ball {rolling} with a quick round of introductions. |
+to be on the same page | être sur la même longueur d'onde | to agree or understand something in the same way | Before we call the client, let's make sure we are all on the same {page}. |
+to think outside the box | sortir des sentiers battus | to think in an original way | The usual solutions have failed, so we need to think outside the {box}. |
+to learn the ropes | apprendre les ficelles du métier | to learn how to do a job | It took me about a month to learn the {ropes} when I joined the team. |
+to call it a day | s'arrêter là (pour aujourd'hui) | to decide to stop working | It's nearly eight o'clock: let's call it a {day}. |
+to be snowed under | être débordé, submergé | to have too much work to deal with | I can't help you this week: I'm completely {snowed} under with exam papers. |
+to go the extra mile | se surpasser, en faire plus | to make more effort than is expected | Customers love her because she always goes the extra {mile} for them. |
+
+# en-c1-e02 | expression | Risques et difficultés
+to bite the bullet | se résoudre, prendre son courage à deux mains | to finally do something unpleasant that you have been avoiding | I hate going to the dentist, but I finally bit the {bullet} and made an appointment. |
+to be in hot water | avoir de gros ennuis | to be already in trouble because of something you did | He found himself in hot {water} after insulting his boss on social media. |
+a blessing in disguise | un mal pour un bien | something that seems bad but has a good result | Losing that job was a blessing in {disguise}: it led me to start my own business. |
+to be on thin ice | être sur un terrain glissant | to be in a situation where one more mistake will cause serious trouble | You are on thin {ice} with the teacher: one more late essay and you fail. |
+the last straw | la goutte d'eau qui fait déborder le vase | the final problem that makes a situation impossible to accept | The broken lift was the last {straw}: we decided to move out. |
+to face the music | assumer les conséquences | to accept criticism or punishment for what you have done | He can't hide for ever; sooner or later he will have to face the {music}. |
+to be up in the air | être incertain, en suspens | to be not yet decided | Our holiday plans are still up in the {air} because Tom may have to work. |
+against all odds | contre toute attente | although it seemed very unlikely or impossible | Against all {odds/the odds}, the smallest team won the championship. |
+
+# en-c1-e03 | expression | Verbes à particule : communiquer
+to blurt out | laisser échapper, lâcher | to say something suddenly without thinking | Nervous people sometimes {blurt} out things they meant to keep secret. |
+to gloss over | glisser sur, passer rapidement sur | to avoid discussing a problem properly by mentioning it only very quickly | The report tends to {gloss} over the company's mistakes. |
+to get across | faire passer (une idée) | to succeed in making people understand something | He knows his subject, but he struggles to get his ideas {across} to the students. |
+to talk someone into | convaincre quelqu'un de faire | to persuade someone to do something | My sister managed to talk me {into} joining her choir. |
+to drone on | parler interminablement, pérorer | to talk for a long time in a boring way | The speaker began to {drone} on about his childhood, and half the room fell asleep. |
+to back up | appuyer, confirmer | to support what someone says, for example with facts | You say you were at home that night: can anyone {back} up your story? |
+to play down | minimiser, relativiser | to say that something is less serious than it really is | Officials tried to {play} down the danger to avoid a panic. |
+to spell out | expliquer en toutes lettres | to explain something in a very clear and detailed way | The contract should {spell} out exactly what each person has to do. |
+
+# en-c1-e04 | expression | Verbes à particule : mener un projet
+to embark on | se lancer dans | to start something big, new or difficult | The university is about to {embark} on a major research programme. |
+to thrash out | négocier âprement, finir par mettre au point | to discuss something in detail until you find a solution | The two leaders met all night to {thrash} out an agreement. |
+to fall through | tomber à l'eau | to fail to happen, for an agreement or plan | The sale of the house may {fall} through if the bank refuses the loan. |
+to phase out | supprimer progressivement | to stop using something gradually | The city plans to {phase} out diesel buses over the next five years. |
+to iron out | aplanir, régler (les derniers détails) | to solve the small remaining problems | We still have a few details to {iron} out before signing the contract. |
+to see something through | mener quelque chose à bien, jusqu'au bout | to continue with something until it is finished | It was a long and difficult project, but she was determined to {see} it through. |
+to set out to | entreprendre de, se donner pour but de | to intend from the start to achieve a particular goal | She {set} out to prove that her theory was right. |
+to follow up on | donner suite à, relancer | to do something more in order to check or complete an earlier action | I'm calling to {follow} up on the email I sent you last week. |
+
+# en-c1-e05 | expression | Associations de mots naturelles
+deeply rooted | profondément enraciné | existing for a long time and difficult to change | These traditions are {deeply} rooted in the history of the island. |
+highly unlikely | très peu probable | almost certain not to happen | It is {highly} unlikely that the museum will reopen before spring. |
+bitterly disappointed | amèrement déçu | extremely unhappy because something did not happen as you hoped | The fans were {bitterly} disappointed when the concert was cancelled. |
+to raise awareness | sensibiliser | to make more people know about a problem | The campaign aims to raise {awareness} of heart disease. |
+to meet a deadline | respecter un délai | to finish something in time | Companies that fail to {meet/make} the deadline will have to pay a penalty. |
+to draw a conclusion | tirer une conclusion | to decide what something means after studying it | It is too early to {draw} any conclusions from these results. |
+to pose a threat | représenter une menace | to be a possible danger | Plastic waste continues to {pose} a serious threat to sea birds. |
+to reach a compromise | parvenir à un compromis | to agree after each side gives up something | After ten hours of talks, the two sides managed to {reach} a compromise. |
+
+# en-c1-e06 | expression | Organiser son discours
+having said that | cela dit | used to add something that contrasts with what you have just said | The hotel is expensive. Having {said} that, the breakfast is wonderful. |
+by and large | dans l'ensemble | generally, in most ways | By and {large}, the new system works well, despite a few small problems. |
+to a certain extent | dans une certaine mesure | partly, but not completely | I agree with you to a certain {extent}, but I still have doubts. |
+to be beside the point | être hors sujet (là n'est pas la question) | to have nothing to do with the main issue | Whether he is rich is beside the {point}: he broke the law. |
+on the grounds that | au motif que | for the reason that | They refused my application on the {grounds} that I lacked experience. |
+let alone | encore moins, sans parler de | used to say that something is even less likely than another thing | I can't boil an egg, let {alone} cook dinner for twelve people. |
+as far as I'm concerned | en ce qui me concerne | used to give your own opinion | As far as I'm {concerned}, the matter is closed. |
+for the sake of | pour le bien de, par égard pour | in order to help someone or to get something | They stayed together for the {sake} of their children. |
+
+# en-c1-e07 | expression | Le temps qui passe
+in the long run | à long terme | after a long period of time | Good shoes cost more, but in the long {run} you save money. |
+once in a blue moon | tous les trente-six du mois | very rarely | My brother lives in Peru, so we only see him once in a blue {moon}. |
+in the nick of time | juste à temps | just before it would have been too late | The firefighters arrived in the {nick} of time and saved the cat. |
+to be ahead of one's time | être en avance sur son temps | to have ideas that are too modern for your period | She was an artist ahead of her {time}, and nobody bought her paintings. |
+to play it by ear | improviser, aviser le moment venu | to decide what to do as things happen, without a plan | We haven't booked anything: we'll just play it by {ear}. |
+to be long overdue | être attendu depuis longtemps | should have happened a long time ago | An apology from the company is long {overdue}. |
+for the time being | pour l'instant | now, but not permanently | You can sleep in my room for the time {being}, until your flat is ready. |
+to drag on | traîner en longueur | to continue for longer than you want | The trial threatens to {drag} on for years. |
+
+# en-c1-e08 | expression | Argent et réussite
+to cost an arm and a leg | coûter les yeux de la tête | to be very expensive | That watch must have cost an arm and a {leg}! |
+to make ends meet | joindre les deux bouts | to have just enough money to live | With two children and one small salary, they struggle to make ends {meet}. |
+to break even | rentrer dans ses frais | to make neither a profit nor a loss | The café lost money in its first year, but it should break {even} this year. |
+to be a rip-off | être du vol, une arnaque | to cost much more than it is really worth | Eight pounds for a coffee? What a {rip-off/rip off/ripoff}! | Familier.
+to pay off | porter ses fruits | to be worth the effort in the end | All those hours of practice will {pay} off on the day of the concert. |
+to go from strength to strength | aller de succès en succès | to become more and more successful | Since she took over, the bakery has gone {from} strength to strength. |
+to hit the jackpot | toucher le gros lot | to suddenly be very lucky and get something valuable | We really hit the {jackpot} with this flat: it's cheap, central and quiet. |
+to tighten one's belt | se serrer la ceinture | to spend less money than before | When my hours were reduced, we had to tighten our {belts/belt}. |
+
+# en-c1-e09 | expression | Relations et sentiments
+to get on someone's nerves | taper sur les nerfs de quelqu'un | to annoy someone | Turn that noise off, it's getting on my {nerves}! |
+to clear the air | mettre les choses à plat, dissiper un malaise | to have an honest discussion to end the tension between people | We had a long, honest talk to clear the {air} after our argument. |
+to see eye to eye | être du même avis | to agree with someone | My father and I don't {see} eye to eye on politics. |
+to take something for granted | considérer comme acquis | to fail to appreciate something because you think you will always have it | We take clean water for {granted} until the taps run dry. |
+to be over the moon | être aux anges | to be extremely happy | She was over the {moon} when her daughter got the scholarship. |
+to give someone the cold shoulder | battre froid à quelqu'un, l'ignorer | to be deliberately unfriendly to someone | Ever since I beat her at tennis, she has been giving me the cold {shoulder}. |
+to have a soft spot for | avoir un faible pour | to be especially fond of someone or something, often despite their faults | I've always had a soft {spot} for old, noisy trains. |
+to let off steam | se défouler | to release energy or frustration, often through sport or noise | After an exam, students need to let off {steam}. |
+
+# en-c1-e10 | expression | Dire les choses avec tact
+to agree to disagree | accepter de ne pas être d'accord | to stop arguing because neither person will change their opinion | We will never convince each other, so let's just agree to {disagree}. |
+to beat around the bush | tourner autour du pot | to avoid talking directly about something | Stop beating around the {bush} and tell me what you want. | En britannique, on dit aussi beat about the bush.
+with all due respect | avec tout le respect que je vous dois | used before politely disagreeing with someone | With all due {respect}, I think you are missing the real problem. |
+to be taken aback | être décontenancé, interloqué | to be surprised and slightly shocked | I was taken {aback} by the rudeness of his reply. |
+to put it mildly | c'est le moins qu'on puisse dire | used to say that the reality is much stronger than the words you are using | He wasn't pleased, to put it {mildly}: he threw his phone at the wall. |
+to give someone the benefit of the doubt | accorder le bénéfice du doute | to believe someone although you are not sure they are telling the truth | I'm not sure his story is true, but I'll give him the benefit of the {doubt}. |
+to sit on the fence | ne pas prendre parti | to avoid choosing between two sides | You can't sit on the {fence} for ever: are you for or against the project? |
+food for thought | matière à réflexion | something that makes you think seriously | Her speech about loneliness gave us all {food} for thought. |

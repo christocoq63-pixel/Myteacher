@@ -1,0 +1,10 @@
+[project]
+name = "prof-agent"
+version = "0.1.0"
+description = "Agent vocal « prof » du prototype MyTeacher (LiveKit Agents)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "livekit-agents[anthropic,azure,deepgram,elevenlabs,mistralai,silero,simli,turn-detector]>=1.9.2",
+    "python-dotenv>=1.2.4",
+]
