@@ -75,6 +75,7 @@ function Parcours(p: HomeProps) {
   const today = dayKey(new Date());
   const tile = (id: string) => p.tiles.find((t) => t.id === id);
   const translator = tile('translator');
+  const admin = tile('admin'); // administrateurs seulement
   const steps = [
     { tile: tile('level'), title: 'Trouver mon niveau', done: false },
     { tile: tile('vocabulary'), title: 'Vocabulaire', done: week?.vocabularyToday },
@@ -87,7 +88,7 @@ function Parcours(p: HomeProps) {
   if (p.locked) steps.sort((a, b) => Number(Boolean(a.tile)) - Number(Boolean(b.tile))); // l'entretien d'abord
 
   // Ce qui est déjà dans le parcours ou dans le menu du bas n'est pas répété dans « Mon prof ».
-  const rest = p.tiles.filter((t) => t !== translator && !steps.some((s) => s.tile === t));
+  const rest = p.tiles.filter((t) => t !== translator && t !== admin && !steps.some((s) => s.tile === t));
 
   return (
     <main className="home home-parcours">
@@ -163,8 +164,10 @@ function Parcours(p: HomeProps) {
         <button aria-current={tab === 'today' ? 'page' : undefined} onClick={() => setTab('today')}><Icon name="home" size={24} />Aujourd’hui</button>
         <button aria-current={tab === 'teacher' ? 'page' : undefined} onClick={() => setTab('teacher')}><Icon name="chat" size={24} />Mon prof</button>
         {translator && <button disabled={translator.off} onClick={translator.onClick}><Icon name="translate" size={24} />Traducteur</button>}
-        {p.plan && <button onClick={p.onPlan}><Icon name="calendar" size={24} />Planning</button>}
+        {/* Cinq boutons au plus : pour un administrateur, le planning reste dans le parcours. */}
+        {p.plan && !admin && <button onClick={p.onPlan}><Icon name="calendar" size={24} />Planning</button>}
         <button onClick={p.onAccount}><Icon name="user" size={24} />Compte</button>
+        {admin && <button onClick={admin.onClick}><Icon name="gear" size={24} />Admin</button>}
       </nav>
     </main>
   );

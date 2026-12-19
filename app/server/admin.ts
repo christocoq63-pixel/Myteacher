@@ -274,21 +274,38 @@ async function setSecondTeacher(cfg: AccessEnv, userId: string, on: unknown): Pr
   return ((await res.json()) as unknown[]).length ? { status: 200, body: { second_teacher: on } } : { status: 404, body: { error: 'Élève introuvable.' } };
 }
 
+/** Donne ou retire le statut administrateur. On ne peut pas se le retirer soi-même : il reste toujours un administrateur. */
+async function setAdmin(cfg: AccessEnv, me: string, userId: string, on: unknown): Promise<AdminResult> {
+  if (typeof on !== 'boolean') return { status: 400, body: { error: 'Choisis oui ou non.' } };
+  if (!on && userId.toLowerCase() === me.toLowerCase()) return { status: 400, body: { error: 'Tu ne peux pas retirer ton propre statut administrateur.' } };
+  const res = on
+    ? await rest(cfg, 'app_admins', { method: 'POST', headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' }, body: JSON.stringify({ user_id: userId }) })
+    : await rest(cfg, `app_admins?user_id=eq.${userId}`, { method: 'DELETE', headers: { Prefer: 'return=minimal' } });
+  if (!res.ok) {
+    console.error('statut administrateur', res.status);
+    return { status: 502, body: { error: 'Modification impossible pour le moment.' } };
+  }
+  console.info('statut administrateur', userId, on ? 'donné' : 'retiré', 'par', me);
+  return { status: 200, body: { admin: on } };
+}
+
 const intIn = (v: unknown, max: number): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
 
 /** Élèves et temps restant ; prolongation en jours et/ou en minutes. */
 export async function adminStudents(cfg: AccessEnv, authHeader: string | undefined, body: Record<string, unknown>): Promise<AdminResult> {
-  if (!(await adminId(cfg, authHeader))) return { status: 403, body: { error: 'Réservé à l’administrateur.' } };
+  const me = await adminId(cfg, authHeader);
+  if (!me) return { status: 403, body: { error: 'Réservé à l’administrateur.' } };
 
   if (body.action === 'list') {
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const weekAgo = Date.now() - 7 * 86_400_000;
-    const [users, names, lessons, study] = await Promise.all([
+    const [users, names, lessons, study, admins] = await Promise.all([
       listUsers(cfg),
       readAll<{ user_id: string; first_name: string; last_name: string }>(cfg, 'student_details?select=user_id,first_name,last_name&order=user_id', 100_000),
       readAll<Work & { at: string }>(cfg, `lesson_sessions?started_at=gte.${since}&select=user_id,seconds,at:started_at&order=id`, 100_000),
       readAll<Work & { at: string }>(cfg, `study_time?ended_at=gte.${since}&select=user_id,seconds,at:ended_at&order=id`, 100_000),
+      readAll<{ user_id: string }>(cfg, 'app_admins?select=user_id&order=user_id'),
     ]);
     const work = new Map<string, { week_seconds: number; month_seconds: number; last_active: string }>();
     for (const w of [...lessons, ...study]) {
@@ -298,6 +315,7 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
       if (Date.parse(w.at) > Date.parse(t.last_active)) t.last_active = w.at;
       work.set(w.user_id, t);
     }
+    const isAdmin = new Set(admins.map((a) => a.user_id));
     const nameOf = new Map(names.map((n) => [n.user_id, `${n.first_name} ${n.last_name}`]));
     const students: unknown[] = [];
     for (let i = 0; i < users.length; i += 20) {
@@ -308,6 +326,8 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
             user_id: u.id,
             email: u.email ?? u.id,
             name: nameOf.get(u.id) ?? ([u.user_metadata?.first_name, u.user_metadata?.last_name].filter(Boolean).join(' ') || null),
+            admin: isAdmin.has(u.id),
+            me: u.id === me,
             usage: await fetchUsage(cfg, u.id),
             ...(work.get(u.id) ?? { week_seconds: 0, month_seconds: 0, last_active: null }),
           })),
@@ -324,6 +344,10 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
   if (body.action === 'release') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
     return releaseLanguage(cfg, body.user_id, body.lang);
+  }
+  if (body.action === 'admin') {
+    if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
+    return setAdmin(cfg, me, body.user_id, body.on);
   }
   if (body.action === 'second_teacher') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };

@@ -51,11 +51,11 @@ function byDay(d: Detail): DayWork[] {
   return days;
 }
 
-export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
+export function AdminStudentFile({ student, onBack, onOpenSkills, onChange }: {
   student: StudentRow;
   onBack: () => void;
   onOpenSkills: () => void;
-  onUsage: (usage: Usage) => void;
+  onChange: (changes: Partial<StudentRow>) => void;
 }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +87,18 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
     }
   };
 
+  const setAdmin = async (on: boolean) => {
+    if (on === Boolean(student.admin)) return;
+    const who = student.name ?? student.email;
+    if (!window.confirm(on ? `Donner à ${who} l’accès à l’administration et aux données de tous les élèves ?` : `Retirer l’administration à ${who} ?`)) return;
+    setError(null);
+    try {
+      onChange(await adminCall<{ admin: boolean }>('students', { action: 'admin', user_id: userId, on }));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const allowSecond = async (on: boolean) => {
     setError(null);
     try {
@@ -105,7 +117,20 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
       <button className="ghost" onClick={onBack}>← Tous les élèves</button>
       <h2 className="student-name">{student.name ?? student.email}</h2>
       {error && <p className="card warn">{error}</p>}
-      <Entitlement student={student} onUsage={onUsage} />
+      <section className="card memory-card">
+        <h2>Statut du compte</h2>
+        <div className="second-teacher">
+          <span id="is-admin">Administrateur</span>
+          <div className="chips" role="group" aria-labelledby="is-admin">
+            {[true, false].map((on) => (
+              <button key={String(on)} className={Boolean(student.admin) === on ? 'chip selected' : 'chip'} aria-pressed={Boolean(student.admin) === on}
+                disabled={student.me && !on} onClick={() => void setAdmin(on)}>{on ? 'Oui' : 'Non'}</button>
+            ))}
+          </div>
+        </div>
+        <p className="muted">{student.me ? 'C’est ton compte : tu ne peux pas te retirer ce statut.' : 'Un administrateur voit le menu Administration, tous les élèves et leurs données.'}</p>
+      </section>
+      <Entitlement student={student} onUsage={(usage) => onChange({ usage })} />
       {!detail && !error && <p className="card">Chargement…</p>}
       {detail && (
         <>

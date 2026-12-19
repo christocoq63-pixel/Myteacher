@@ -6,6 +6,8 @@ export type StudentRow = {
   user_id: string;
   email: string;
   name: string | null;
+  admin?: boolean;
+  me?: boolean; // le compte de l'administrateur connecté
   usage: Usage | null;
   week_seconds: number;
   month_seconds: number;

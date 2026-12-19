@@ -26,7 +26,7 @@ export function AdminStudents({ onOpenSkills }: { onOpenSkills: () => void }) {
         student={open}
         onBack={() => setOpenId(null)}
         onOpenSkills={onOpenSkills}
-        onUsage={(usage) => setStudents((list) => list?.map((x) => (x.user_id === open.user_id ? { ...x, usage } : x)) ?? null)}
+        onChange={(changes) => setStudents((list) => list?.map((x) => (x.user_id === open.user_id ? { ...x, ...changes } : x)) ?? null)}
       />
     );
   }
@@ -62,7 +62,7 @@ export function AdminStudents({ onOpenSkills }: { onOpenSkills: () => void }) {
                   const ended = endedReason(s.usage);
                   return (
                     <tr key={s.user_id}>
-                      <td><button className="link" onClick={() => setOpenId(s.user_id)}>{s.name ?? s.email}</button>{s.name && <small className="row-email">{s.email}</small>}</td>
+                      <td><button className="link" onClick={() => setOpenId(s.user_id)}>{s.name ?? s.email}</button>{s.name && <small className="row-email">{s.email}</small>}{s.admin && <small className="row-email"><b>Administrateur</b></small>}</td>
                       <td className="num">{duration(s.week_seconds)}</td>
                       <td className="num">{duration(s.month_seconds)}</td>
                       <td>{s.last_active ? shortDay(s.last_active) : 'aucune depuis 30 jours'}</td>

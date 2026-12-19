@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { authError, MIN_PASSWORD, setNewPassword, signOut } from './auth';
 import { Chips } from './Chips';
+import { Icon } from './Icon';
 import { type Choice, OPTIONS } from './choices';
 import { type Assessment, canInterview, INTERVIEW_MINUTES } from './levels';
 import { PasswordField } from './PasswordField';
@@ -24,10 +25,12 @@ type Props = {
   };
   /** Look et couleur de l'appli. */
   looks?: { extras: Record<string, string>; onChange: (changes: Record<string, string>) => void };
+  /** Présent pour les administrateurs seulement. */
+  onAdmin?: () => void;
   onDone: () => void;
 };
 
-export function AccountScreen({ email, recovery = false, profile, learning, looks, onDone }: Props) {
+export function AccountScreen({ email, recovery = false, profile, learning, looks, onAdmin, onDone }: Props) {
   const langLabel = OPTIONS.lang.options.find((o) => o.value === learning?.choice.lang)?.label.toLowerCase();
   const [detailsSaved, setDetailsSaved] = useState(false);
   const [password, setPassword] = useState('');
@@ -60,7 +63,8 @@ export function AccountScreen({ email, recovery = false, profile, learning, look
         </header>
       )}
       <h1>{recovery ? 'Nouveau mot de passe' : 'Mon compte'}</h1>
-      <p className="lead">{email}</p>
+      <p className="lead">{email}{onAdmin && ' · administrateur'}</p>
+      {onAdmin && <button className="secondary" onClick={onAdmin}><Icon name="gear" />Ouvrir l’administration</button>}
       {learning && (
         <section className="my-learning">
           <Chips label={`Mon niveau en ${langLabel}`} options={OPTIONS.level.options} value={learning.choice.level} onChange={(level) => learning.onChange({ level })} />

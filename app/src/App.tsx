@@ -139,7 +139,12 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   useEffect(() => {
     void (async () => {
       try {
-        const res = await fetch('/api/admin/me', { headers: await authHeaders() });
+        const ask = async () => fetch('/api/admin/me', { headers: await authHeaders() });
+        let res = await ask().catch(() => null);
+        if (!res?.ok) { // serveur en cours de mise à jour : on redemande une fois
+          await new Promise((r) => setTimeout(r, 4000));
+          res = await ask();
+        }
         if (res.ok) setIsAdmin(Boolean((await res.json()).admin));
       } catch {
         // pas d'administration
@@ -299,6 +304,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   if (inAccount) return <AccountScreen email={session.user.email ?? ''} profile={{ userId, details, onSaved: onDetails }}
       learning={{ choice, assessment: assessmentFor(choice.lang), canStart: !blocked, onChange: updateAll, onInterview: () => { setInAccount(false); setInInterview(true); } }}
       looks={{ extras, onChange: (changes) => save({ ...prefs, extras: { ...extras, ...changes } }) }}
+      onAdmin={isAdmin ? () => { setInAccount(false); setInAdmin(true); } : undefined}
       onDone={() => setInAccount(false)} />;
   const lessonsWith = usedTeachers.find((u) => u.id === choice.teacher)?.lessons ?? 0;
   if (inProfile) {
