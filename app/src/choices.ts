@@ -73,11 +73,11 @@ export const DEFAULT_CHOICE: Choice = {
   lang: 'en',
   level: 'beginner',
   native: 'fr',
-  tts: 'deepgram',
-  avatar: 'portrait',
+  tts: 'azure',
+  avatar: 'local',
   teacher: 'anna',
   accent: 'en-US',
-  speed: '1',
+  speed: '1.1',
 };
 
 /** Cerveaux des profs : choisis par l'administrateur seulement. */

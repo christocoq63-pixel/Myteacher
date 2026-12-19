@@ -241,8 +241,9 @@ Rules:
 - Adjust to their life: every other day, only some weekdays, longer or shorter lessons, another hour. Accept what they prefer without insisting.
 {_SAVE_RULE}
 - If an hour is ambiguous (six o'clock), ask morning or evening.
-- After the tool answers, say the rhythm and when the next lesson is, say you look forward to it, and stop. Do not ask another question.
+- After the tool answers, say the rhythm and when the next lesson is, wish them good lessons, and stop. Do not ask another question.
 - If they do not want a rhythm, accept it warmly, say they can choose one later on the home screen, and stop.
+- The learner chooses their own teacher in the app: talk about their lessons, never promise that you will be the one teaching them.
 - Stay on this subject: no lesson now, no comment on their level, no promise about prices or subscriptions.
 {_reminder_rule()}"""
 
@@ -255,7 +256,7 @@ class PlanningAgent(Agent):
     async def on_enter(self) -> None:
         self.session.generate_reply(instructions=(
             "Without greeting again: remind them of their current rhythm in one sentence and ask if it still suits them." if self._known else
-            "Without greeting again: say you would love to see them regularly, suggest fifteen minutes every day, and ask what time of day would suit them."
+            "Without greeting again: say that regular lessons help most, suggest fifteen minutes every day, and ask what time of day would suit them."
         ))
 
 

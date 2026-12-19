@@ -13,7 +13,7 @@ import { InterviewScreen } from './InterviewScreen';
 import { type Assessment, canInterview, INTERVIEW_MINUTES, loadAssessments } from './levels';
 import { MAX_COURSES, applyChanges, loadLocalPrefs, readCourses, readPrefs, storeLocalPrefs, toSettings, withCourses, type Course, type Prefs } from './prefs';
 import { PlanScreen } from './PlanScreen';
-import { type PlanView, loadPlan } from './studyPlan';
+import { type PlanView, loadPlan, savePlan } from './studyPlan';
 import { HomeLook, type HomeTile } from './HomeLooks';
 import { Icon } from './Icon';
 import { applyTheme, readTheme } from './theme';
@@ -111,6 +111,8 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       if (has) setPrefs(readPrefs(saved));
       // Compte sans réglages : on repart du dernier prof utilisé.
       else if (used.length) setPrefs((p) => applyChanges(p, { teacher: used[0].id }, () => undefined));
+      // Nouveau compte : réglages par défaut, pas ceux d'un autre élève resté sur cet appareil.
+      else if (saved) setPrefs(readPrefs(null));
       setUsedTeachers(used);
       setLoaded(true);
     });
@@ -182,6 +184,11 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   const confirmDraft = ({ lang, teacher, accent, tts, avatar, speed }: Choice) => {
     save(withCourses(applyChanges(prefs, { lang, teacher, accent, tts, avatar, speed }, levelFor), [...allCourses, { lang, teacher }]));
     setDraft(null);
+    // Planning fixé pendant l'entretien : il passe au prof que l'élève vient de choisir.
+    if (!allCourses.length && plan?.plan) {
+      const { days, time, minutes, reminder } = plan.plan;
+      void savePlan({ days, time, minutes, reminder, teacher, lang, native: choice.native }).then((v) => setPlan((p) => ({ ...v, reminders: v.reminders ?? p?.reminders })), () => undefined);
+    }
   };
   const switchTo = ({ lang, teacher }: Course) => updateAll({ lang, teacher });
   // L'option vient d'être retirée alors que l'élève était dans sa 2e langue : retour à la première.
@@ -382,9 +389,9 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     <HomeLook
       look={readTheme(extras).look.id}
       firstName={details?.first_name ?? ''}
-      teacher={picked || locked ? teacher : null}
+      teacher={picked && !locked ? teacher : null}
       locked={locked}
-      teaches={!picked ? [] : accentLabel ? [langLabel, accentLabel] : [langLabel]}
+      teaches={!picked || locked ? [] : accentLabel ? [langLabel, accentLabel] : [langLabel]}
       lessons={lessonsWith}
       plan={plan}
       usage={usage}

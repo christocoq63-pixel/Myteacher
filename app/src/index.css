@@ -599,3 +599,6 @@ button.secondary { min-height: 48px; border: 0; background: var(--tile); color: 
 @media (max-width: 480px) { .home-editorial .install-top + .brand-name { display: none; } }
 .locked-note { margin: 0; padding: 12px 14px; border-radius: var(--r); background: var(--soft); color: var(--ink); font-weight: 600; font-size: 0.95rem; }
 .home-editorial .locked-note { margin: 16px 24px 0; }
+.home-face .hero.no-teacher { min-height: 0; gap: 22px; }
+.no-teacher .hero-teacher { width: auto; }
+.plate.no-teacher { height: auto; gap: 24px; }

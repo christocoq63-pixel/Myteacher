@@ -43,7 +43,7 @@ const rhythmLabel = (plan: PlanView) => (plan.plan ? capital(rhythm(plan.plan)) 
 function Face(p: HomeProps) {
   return (
     <main className="home home-face">
-      <section className="hero">
+      <section className={p.teacher ? 'hero' : 'hero no-teacher'}>
         <header>
           <InstallButton {...p} />
           <b className="brand-name">MyTeacher</b>
@@ -51,7 +51,7 @@ function Face(p: HomeProps) {
         </header>
         <h1>Bonjour{p.firstName && ` ${p.firstName}`},<br />on parle ?</h1>
         {p.teacher && <TeacherPortrait id={p.teacher.id} shape="bust" />}
-        {p.teacher && <div className="hero-teacher"><TeacherLines {...p} teacher={p.teacher} /></div>}
+        {p.teacher ? <div className="hero-teacher"><TeacherLines {...p} teacher={p.teacher} /></div> : <NoTeacher />}
       </section>
       <div className="home-body">
         {p.blocked && <div className="card warn">{p.blocked}</div>}
@@ -135,9 +135,9 @@ function Parcours(p: HomeProps) {
                     <span className="dot">{s.done && <Icon name="check" size={18} width={2.6} />}</span>
                     <section className="lesson-card">
                       {p.teacher && <TeacherPortrait id={p.teacher.id} shape="bust" />}
-                      <b>{p.locked ? 'Ton entretien' : 'Parler'} avec {p.teacher?.name ?? 'ton prof'}</b>
-                      <p>{p.teaches.join(', ')}</p>
-                      {p.plan?.next && <p>{nextLabel(p.plan)}</p>}
+                      <b>{p.locked ? 'Ton entretien' : `Parler avec ${p.teacher?.name ?? 'ton prof'}`}</b>
+                      <p>{p.locked ? 'Tu choisiras ton prof juste après.' : p.teaches.join(', ')}</p>
+                      {!p.locked && p.plan?.next && <p>{nextLabel(p.plan)}</p>}
                       <button className="pill" disabled={Boolean(p.blocked)} onClick={p.onStart}>{s.done ? 'Parler encore' : 'Commencer'}</button>
                     </section>
                   </li>
@@ -162,7 +162,7 @@ function Parcours(p: HomeProps) {
 
       <nav className="tabbar" aria-label="Menu">
         <button aria-current={tab === 'today' ? 'page' : undefined} onClick={() => setTab('today')}><Icon name="home" size={24} />Aujourd’hui</button>
-        <button aria-current={tab === 'teacher' ? 'page' : undefined} onClick={() => setTab('teacher')}><Icon name="chat" size={24} />Mon prof</button>
+        <button aria-current={tab === 'teacher' ? 'page' : undefined} onClick={() => p.locked ? p.onProfile() : setTab('teacher')}><Icon name="chat" size={24} />Mon prof</button>
         {translator && <button disabled={translator.off} onClick={translator.onClick}><Icon name="translate" size={24} />Traducteur</button>}
         {/* Cinq boutons au plus : pour un administrateur, le planning reste dans le parcours. */}
         {p.plan && !admin && <button onClick={p.onPlan}><Icon name="calendar" size={24} />Planning</button>}
@@ -183,9 +183,9 @@ function Editorial(p: HomeProps) {
         <button className="plain" onClick={p.onAccount}>Mon compte</button>
       </header>
       <h1>{new Date().getHours() >= 18 ? 'Bonsoir' : 'Bonjour'}{p.firstName && ` ${p.firstName}`}</h1>
-      <section className="plate">
+      <section className={p.teacher ? 'plate' : 'plate no-teacher'}>
         {p.teacher && <TeacherPortrait id={p.teacher.id} shape="bust" />}
-        {p.teacher && <div className="hero-teacher"><TeacherLines {...p} teacher={p.teacher} /></div>}
+        {p.teacher ? <div className="hero-teacher"><TeacherLines {...p} teacher={p.teacher} /></div> : <NoTeacher />}
         {p.plan && <button className="plate-next" onClick={p.onPlan}>Prochain cours<b>{nextLabel(p.plan)}</b></button>}
       </section>
       <StartButton {...p} />
@@ -217,6 +217,11 @@ function TeacherLines({ teacher, teaches, lessons, onProfile, onSwitch }: HomePr
 /** En haut à gauche de l'accueil, tant que l'appli n'est pas installée. */
 function InstallButton({ onInstall }: HomeProps) {
   return onInstall ? <button className="install-top" onClick={onInstall}><Icon name="download" size={18} width={2} />Installer l’appli</button> : null;
+}
+
+/** Avant l'entretien, l'élève n'a pas encore de prof. */
+function NoTeacher() {
+  return <div className="hero-teacher"><b>Ton prof</b><span>Tu le choisiras juste après ton entretien.</span></div>;
 }
 
 function LockedNote({ locked, blocked }: HomeProps) {

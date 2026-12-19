@@ -52,7 +52,7 @@ export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, on
         {plan?.next && plan.plan && (
           <div className="card next-lesson">
             <div>
-              <span>Prochain cours avec {teacher}</span>
+              <span>Prochain cours{hasTeacher && ` avec ${teacher}`}</span>
               <b>{whenLabel(plan.next.local, plan.now_local)}</b>
               <small>{rhythm(plan.plan)}</small>
             </div>
@@ -91,7 +91,7 @@ export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, on
     <main className="setup interview">
       <header className="account"><button className="ghost" onClick={onClose}>← Retour</button></header>
       <h1>{first ? 'Faisons connaissance' : 'Mon entretien de niveau'}</h1>
-      <p className="lead">Parle {INTERVIEW_MINUTES} minutes avec {teacher}. On saura ensuite à quel niveau commencer tes cours{first && ', et tout le menu s’ouvrira'}.</p>
+      <p className="lead">Parle {INTERVIEW_MINUTES} minutes avec {hasTeacher ? teacher : 'un prof'}. On saura ensuite à quel niveau commencer tes cours{first && ', et tout le menu s’ouvrira'}.{!hasTeacher && ' Tu choisiras ton prof juste après.'}</p>
       {problem && <p className="card warn" role="alert">{problem}</p>}
       <label className="field">
         <span>Je veux apprendre</span>
@@ -108,7 +108,7 @@ export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, on
       </label>
       <div className="card">
         <ul>
-          <li>C’est une discussion, pas un examen : {teacher} ne te corrigera pas.</li>
+          <li>C’est une discussion, pas un examen : {hasTeacher ? teacher : 'le prof'} ne te corrigera pas.</li>
           <li>Réponds avec des phrases si tu peux. Si tu ne comprends pas, dis-le.</li>
           <li>Tu débutes complètement ? Essaie quand même, quelques mots suffisent.</li>
           <li>Ensuite, vous choisirez ensemble les jours et l’heure de tes cours.</li>
