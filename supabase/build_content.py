@@ -8,7 +8,7 @@ sans toucher aux progrès des élèves.
 import re
 import sys
 
-ITEMS_PER_SET = 8
+SET_SIZES = (6, 8)  # débutants : séries plus courtes
 
 
 def parse(path: str) -> list[dict]:
@@ -36,8 +36,8 @@ def parse(path: str) -> list[dict]:
     terms = [i["term"] for s in sets for i in s["items"]]
     assert len(terms) == len(set(terms)), f"doublons : {[t for t in terms if terms.count(t) > 1]}"
     for s in sets:
-        assert len(s["items"]) == ITEMS_PER_SET, f"{s['id']} : {ITEMS_PER_SET} mots attendus, {len(s['items'])} trouvés"
-        assert len({i["def"] for i in s["items"]}) == ITEMS_PER_SET, f"{s['id']} : définitions en double"
+        assert len(s["items"]) in SET_SIZES, f"{s['id']} : {SET_SIZES} mots attendus, {len(s['items'])} trouvés"
+        assert len({i["def"] for i in s["items"]}) == len(s["items"]), f"{s['id']} : définitions en double"
     return sets
 
 

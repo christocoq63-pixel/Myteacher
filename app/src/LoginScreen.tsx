@@ -67,11 +67,11 @@ export function LoginScreen() {
         <div className="card login-form">
           {mode === 'signup' ? (
             <>
-              <p>📧 Dernière étape : ouvre l’e-mail envoyé à <b>{email}</b> et touche le lien pour confirmer ton adresse.</p>
+              <p>Dernière étape : ouvre l’e-mail envoyé à <b>{email}</b> et touche le lien pour confirmer ton adresse.</p>
               <p>Rien reçu ? Regarde dans les spams. Si tu avais déjà un compte avec cette adresse, connecte-toi ou choisis « Mot de passe oublié ».</p>
             </>
           ) : (
-            <p>📧 Si un compte existe pour <b>{email}</b>, un lien vient d’être envoyé. Ouvre-le pour choisir un nouveau mot de passe. Regarde aussi dans les spams.</p>
+            <p>Si un compte existe pour <b>{email}</b>, un lien vient d’être envoyé. Ouvre-le pour choisir un nouveau mot de passe. Regarde aussi dans les spams.</p>
           )}
           <button className="secondary" onClick={() => go('signin')}>Retour à la connexion</button>
         </div>

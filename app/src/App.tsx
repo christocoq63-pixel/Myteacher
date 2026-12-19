@@ -7,12 +7,16 @@ import { accentsFor, teacherById } from './catalog';
 import { loadDetails, type StudentDetails } from './studentDetails';
 import { StudentDetailsForm } from './StudentDetailsForm';
 import { OPTIONS, type Choice } from './choices';
+import { useInstalled } from './install';
+import { InstallScreen } from './InstallScreen';
 import { InterviewScreen } from './InterviewScreen';
 import { type Assessment, canInterview, loadAssessments } from './levels';
-import { PICKED, applyChanges, loadLocalPrefs, readPrefs, storeLocalPrefs, toSettings, type Prefs } from './prefs';
+import { MAX_COURSES, applyChanges, loadLocalPrefs, readCourses, readPrefs, storeLocalPrefs, toSettings, withCourses, type Course, type Prefs } from './prefs';
 import { PlanScreen } from './PlanScreen';
-import { type PlanView, loadPlan, rhythm, whenLabel } from './studyPlan';
-import { SpeedSlider } from './SpeedSlider';
+import { type PlanView, loadPlan } from './studyPlan';
+import { HomeLook, type HomeTile } from './HomeLooks';
+import { Icon } from './Icon';
+import { applyTheme, readTheme } from './theme';
 import { TeacherProfile } from './TeacherProfile';
 import { LoginScreen } from './LoginScreen';
 import { ExercisesScreen } from './ExercisesScreen';
@@ -48,15 +52,17 @@ function WithDetails({ session }: { session: Session }) {
   if (details === null) {
     // Nom donné par Google, à vérifier par l'élève.
     const [first = '', ...rest] = String(meta?.full_name ?? '').split(' ');
+    // … ou nom saisi par l'administrateur à la création du compte.
+    const given = { first_name: String(meta?.first_name ?? first), last_name: String(meta?.last_name ?? rest.join(' ')) };
     return (
       <main className="setup login">
         <header className="account">
-          <span>{email}</span>
+          <span className="muted">{email}</span>
           <button className="ghost" onClick={() => void signOut()}>Se déconnecter</button>
         </header>
         <h1>Bienvenue !</h1>
         <p className="lead">Complète ta fiche pour commencer. Elle n’est visible que par toi et l’équipe MyTeacher.</p>
-        <StudentDetailsForm userId={id} email={email} initial={{ first_name: first, last_name: rest.join(' ') }} submitLabel="Commencer" onSaved={setDetails} />
+        <StudentDetailsForm userId={id} email={email} initial={given} submitLabel="Commencer" onSaved={setDetails} />
       </main>
     );
   }
@@ -82,13 +88,18 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   const [usage, setUsage] = useState<Usage | null>(null);
   const [blocked, setBlocked] = useState<string | null>(null);
   const [usedTeachers, setUsedTeachers] = useState<UsedTeacher[]>([]);
-  const [picked, setPicked] = useState<boolean | null>(() => PICKED in loadLocalPrefs().extras || null); // null = pas encore su
+  const [loaded, setLoaded] = useState(false);
+  const courses = readCourses(prefs, usedTeachers.length > 0); // 2 au plus : une langue, un prof
+  const picked = courses.length > 0 || (loaded ? false : null); // null = pas encore su
+  const [draft, setDraft] = useState<Choice | null>(null); // nouveau cours pas encore validé
   const [levels, setLevels] = useState<Assessment[] | null>(null); // null = inconnu : on ne propose pas d'office
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [inPlan, setInPlan] = useState(false);
+  const [inInstall, setInInstall] = useState(false);
+  const installed = useInstalled();
   const [inInterview, setInInterview] = useState(false);
   const [interviewSkipped, setInterviewSkipped] = useState(() => localStorage.getItem(`interview:skipped:${userId}`) === '1');
-  const [choosing, setChoosing] = useState(false); // « Changer de prof » ouvert
+  const [choosing, setChoosing] = useState<false | 'change' | 'add'>(false); // liste des profs ouverte
   const saveTimer = useRef<number | undefined>(undefined);
 
   // Réglages mémorisés dans le compte (suivent l'élève d'un appareil à l'autre).
@@ -99,7 +110,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       // Compte sans réglages : on repart du dernier prof utilisé.
       else if (used.length) setPrefs((p) => applyChanges(p, { teacher: used[0].id }, () => undefined));
       setUsedTeachers(used);
-      setPicked((p) => p || used.length > 0 || Boolean(has && PICKED in saved));
+      setLoaded(true);
     });
   }, [userId]);
 
@@ -130,20 +141,38 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     })();
   }, [userId]);
 
+  const { extras } = prefs;
+  useEffect(() => applyTheme(extras), [extras]);
+
   const assessmentFor = (lang: string) => levels?.find((a) => a.lang === lang);
-  const updateAll = (changes: Partial<Choice>) => {
-    const next = applyChanges(prefs, changes, (lang) => assessmentFor(lang)?.level);
+  const levelFor = (lang: string) => assessmentFor(lang)?.level;
+  const updateAll = (changes: Partial<Choice>) => save(applyChanges(prefs, changes, levelFor));
+  const save = (next: Prefs) => {
     setPrefs(next);
     storeLocalPrefs(next);
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => void saveSettings(userId, toSettings(next)), 800);
   };
   const pickTeacher = (id: string) => {
-    updateAll({ teacher: id });
-    setPicked(true);
     setChoosing(false);
-    if (id !== choice.teacher || !picked) setInProfile(true); // nouveau prof : on règle ce qu'il enseigne
+    if (choosing === 'add' || !courses.length) {
+      // Nouveau cours : rien n'est enregistré avant que la langue soit validée.
+      const taken = courses.map((c) => c.lang);
+      const wanted = applyChanges(prefs, { teacher: id }, levelFor).choice.lang;
+      const lang = taken.includes(wanted) ? OPTIONS.lang.options.find((o) => !taken.includes(o.value))!.value : wanted;
+      setDraft(applyChanges(prefs, { teacher: id, lang }, levelFor).choice);
+      return;
+    }
+    // Autre prof, même langue.
+    const next = applyChanges(prefs, { teacher: id, lang: choice.lang }, levelFor);
+    save(withCourses(next, courses.map((c) => (c.lang === choice.lang ? { ...c, teacher: id } : c))));
+    if (id !== choice.teacher) setInProfile(true);
   };
+  const confirmDraft = ({ lang, teacher, accent, tts, avatar, speed }: Choice) => {
+    save(withCourses(applyChanges(prefs, { lang, teacher, accent, tts, avatar, speed }, levelFor), [...courses, { lang, teacher }]));
+    setDraft(null);
+  };
+  const switchTo = ({ lang, teacher }: Course) => updateAll({ lang, teacher });
 
   // Première connexion : l'entretien de niveau est proposé avant l'accueil.
   if (inInterview || (levels?.length === 0 && picked !== null && usage && !blocked && !interviewSkipped && !inSession)) {
@@ -152,7 +181,12 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
         choice={choice}
         first={!inInterview}
         hasTeacher={Boolean(picked)}
-        onChange={updateAll}
+        langs={courses.map((c) => c.lang)}
+        onChange={(changes) => {
+          const course = courses.find((c) => c.lang === changes.lang);
+          if (course) switchTo(course);
+          else updateAll(changes);
+        }}
         onResult={(a) => {
           setInInterview(true); // reste sur le résultat
           setLevels((list) => [a, ...(list ?? [])]);
@@ -162,7 +196,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
         onLesson={() => {
           setInInterview(false);
           if (picked) setInSession(true);
-          else setChoosing(true); // il reste à choisir son prof
+          else setChoosing('change'); // il reste à choisir son prof
         }}
         onClose={() => {
           localStorage.setItem(`interview:skipped:${userId}`, '1');
@@ -185,7 +219,6 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
           setInSession(false);
           setScenario('');
           setReading(null); // retour à la lecture si on en venait
-          setPicked(true); // commencer un cours, c'est aussi choisir ce prof
           window.setTimeout(() => {
             refreshUsage(); // le prof enregistre la séance en partant
             void loadPlan().then((p) => p && setPlan(p)); // le prochain rendez-vous a pu changer
@@ -255,15 +288,26 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   if (inTranslator) return <TranslatorScreen langLabel={langLabel} native={choice.native} voice={voice} onBack={() => setInTranslator(false)} />;
   if (inAccount) return <AccountScreen email={session.user.email ?? ''} profile={{ userId, details, onSaved: onDetails }}
       learning={{ choice, assessment: assessmentFor(choice.lang), canStart: !blocked, onChange: updateAll, onInterview: () => { setInAccount(false); setInInterview(true); } }}
+      looks={{ extras, onChange: (changes) => save({ ...prefs, extras: { ...extras, ...changes } }) }}
       onDone={() => setInAccount(false)} />;
   const lessonsWith = usedTeachers.find((u) => u.id === choice.teacher)?.lessons ?? 0;
   if (inProfile) {
     return (
       <TeacherProfile choice={choice} lessons={lessonsWith} onChange={updateAll} onDone={() => setInProfile(false)}
-        onSwitch={() => { setInProfile(false); setChoosing(true); }} />
+        onSwitch={() => { setInProfile(false); setChoosing('change'); }} />
+    );
+  }
+  if (draft) {
+    return (
+      <TeacherProfile choice={draft} lessons={usedTeachers.find((u) => u.id === draft.teacher)?.lessons ?? 0}
+        onChange={(changes) => setDraft(applyChanges({ choice: draft, extras }, changes, levelFor).choice)}
+        onDone={() => setDraft(null)}
+        onSwitch={() => { setDraft(null); if (courses.length) setChoosing('add'); }}
+        setup={{ taken: courses.map((c) => c.lang), onConfirm: () => confirmDraft(draft) }} />
     );
   }
   if (inPlan && plan) return <PlanScreen view={plan} choice={choice} teacher={teacherById(choice.teacher).name} onChange={(v) => setPlan((p) => ({ ...v, reminders: v.reminders ?? p?.reminders }))} onDone={() => setInPlan(false)} />;
+  if (inInstall) return <InstallScreen onBack={() => setInInstall(false)} />;
   if (inAdmin) return <AdminScreen onBack={() => { setInAdmin(false); refreshUsage(); }} />;
   if (inExercises) {
     return (
@@ -277,87 +321,63 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     );
   }
 
+  const account = <button className="round" aria-label="Mon compte" onClick={() => setInAccount(true)}><Icon name="user" size={20} /></button>;
+  const other = courses.find((c) => c.lang !== choice.lang); // son autre cours
+  if (picked === false || choosing) {
+    return (
+      <main className="setup">
+        <header className="account">
+          {picked ? <button className="ghost" onClick={() => setChoosing(false)}>← Retour</button> : <b className="brand-name">MyTeacher</b>}
+          {!picked && account}
+        </header>
+        <h1>{!picked ? 'Choisis ton prof' : choosing === 'add' ? 'Ajouter un 2e prof' : 'Changer de prof'}</h1>
+        <p className="lead">
+          {!picked ? 'Tu choisiras ensuite la langue qu’il t’enseigne.'
+            : choosing === 'add' ? 'Il t’enseignera une autre langue. Tu peux avoir 2 profs au maximum.'
+              : `Ton nouveau prof continue dans la même langue : ${langLabel.toLowerCase()}.`}
+        </p>
+        {blocked && <div className="card warn">{blocked}</div>}
+        <TeacherPicker selected={picked && choosing !== 'add' ? choice.teacher : ''} used={usedTeachers}
+          exclude={choosing === 'add' ? choice.teacher : other?.teacher} onPick={pickTeacher} />
+      </main>
+    );
+  }
+
   const accents = accentsFor(choice.lang);
-  const subtitle = accents.length > 1 ? `${langLabel} · ${accents.find((a) => a.id === choice.accent)?.label}` : langLabel;
+  const teacher = teacherById(choice.teacher);
+  const accentLabel = accents.length > 1 ? accents.find((a) => a.id === choice.accent)?.label : undefined;
+  const off = Boolean(blocked);
+  const tiles: HomeTile[] = [];
+  const otherLang = OPTIONS.lang.options.find((o) => o.value === other?.lang)?.label;
+  const tile = (id: string, icon: HomeTile['icon'], label: string, hint: string, onClick: () => void, always = false) => tiles.push({ id, icon, label, hint, onClick, off: off && !always });
+  if (other) tile('course', 'user', `${otherLang} avec ${teacherById(other.teacher).name}`, 'Ton autre prof', () => switchTo(other), true);
+  if (canInterview(choice.lang) && levels && !assessmentFor(choice.lang)) tile('level', 'target', 'Trouver mon niveau', '3 minutes', () => setInInterview(true));
+  tile('scenarios', 'mask', 'Mises en situation', 'Jeux de rôle', () => setInScenarios(true));
+  tile('vocabulary', 'words', 'Vocabulaire', 'Mots et expressions', () => setInVocabulary(true));
+  if (choice.lang !== 'mfe') tile('errors', 'pen', 'Mes erreurs', 'Exercices de tes cours', () => setInExercises(true));
+  if (choice.lang !== 'mfe') tile('reading', 'book', 'Lecture', 'Vrais articles', () => setInReader(true));
+  if (choice.lang !== choice.native) tile('translator', 'translate', 'Traducteur', 'À l’oral ou à l’écrit', () => setInTranslator(true));
+  if (courses.length > 0 && courses.length < MAX_COURSES) tile('course', 'user', 'Ajouter un 2e prof', 'Pour une autre langue', () => setChoosing('add'), true);
+  if (plan) tile('plan', 'calendar', 'Mon planning', 'Jours et heure', () => setInPlan(true), true);
+  if (!installed) tile('install', 'download', 'Installer l’appli', 'PC et téléphone', () => setInInstall(true), true);
+  if (isAdmin) tile('admin', 'gear', 'Adminis\u00adtration', 'Élèves et réglages', () => setInAdmin(true), true);
+
   return (
-    <main className="setup">
-      <header className="account">
-        <span>{details ? `${details.first_name} ${details.last_name}` : session.user.email}</span>
-        <button className="ghost" onClick={() => setInAccount(true)}>Mon compte</button>
-      </header>
-      <h1>MyTeacher <small>prototype</small></h1>
-      <UsageBanner usage={usage} blocked={blocked} />
-      {picked === false && <p className="lead">Choisis ton prof : tu régleras ensuite la langue qu’il t’enseigne et sa voix.</p>}
-
-      {picked !== null && (
-        <TeacherPicker selected={choice.teacher} used={usedTeachers} open={!picked || choosing} subtitle={subtitle} onProfile={() => setInProfile(true)} onOpen={() => setChoosing(true)} onPick={pickTeacher} />
-      )}
-
-      {picked && plan && (
-        <section className="card next-lesson">
-          <div>
-            <span>Prochain cours</span>
-            <b>{plan.next ? whenLabel(plan.next.local, plan.now_local) : 'Pas encore de rendez-vous'}</b>
-            <small>{plan.plan ? rhythm(plan.plan) : '15 minutes tous les jours, c’est l’idéal'}</small>
-          </div>
-          <button className="secondary" onClick={() => setInPlan(true)}>{plan.plan ? 'Modifier' : 'Choisir'}</button>
-        </section>
-      )}
-
-      {picked && !choosing && <SpeedSlider value={choice.speed} onChange={(speed) => updateAll({ speed })} />}
-
-      <button className="start" disabled={Boolean(blocked)} onClick={() => setInSession(true)}>
-        Commencer le cours
-      </button>
-      {canInterview(choice.lang) && levels && !assessmentFor(choice.lang) && (
-        <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInInterview(true)}>
-          🎯 Trouver mon niveau en {langLabel.toLowerCase()} en 3 minutes
-        </button>
-      )}
-      <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInScenarios(true)}>
-        🎭 Mises en situation en {langLabel.toLowerCase()}
-      </button>
-      <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInVocabulary(true)}>
-        🧠 Vocabulaire et expressions en {langLabel.toLowerCase()}
-      </button>
-      {choice.lang !== 'mfe' && (
-        <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInExercises(true)}>
-          📝 Exercices sur mes fautes en {langLabel.toLowerCase()}
-        </button>
-      )}
-      {choice.lang !== 'mfe' && (
-        <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInReader(true)}>
-          📖 Lire de vrais textes en {langLabel.toLowerCase()}
-        </button>
-      )}
-      {choice.lang !== choice.native && (
-        <button className="secondary" disabled={Boolean(blocked)} onClick={() => setInTranslator(true)}>
-          🌍 Traducteur
-        </button>
-      )}
-      {isAdmin && (
-        <button className="secondary" onClick={() => setInAdmin(true)}>
-          ⚙️ Administration
-        </button>
-      )}
-    </main>
-  );
-}
-
-function UsageBanner({ usage, blocked }: { usage: Usage | null; blocked: string | null }) {
-  if (blocked) return <div className="card warn">{blocked}</div>;
-  if (!usage) return null;
-  const end = new Date(usage.period_end).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
-  const label = usage.plan === 'trial' ? 'Essai gratuit' : 'Abonnement';
-  const pct = usage.minutes_quota ? Math.min(100, (usage.minutes_used / usage.minutes_quota) * 100) : 100;
-  return (
-    <div className="usage">
-      <div>
-        <b>{label}</b> · {Math.floor(usage.minutes_left)} min restantes sur {usage.minutes_quota} · jusqu’au {end}
-      </div>
-      <div className="usage-bar" role="meter" aria-label="Minutes utilisées" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-        <div style={{ width: `${pct}%` }} />
-      </div>
-    </div>
+    <HomeLook
+      look={readTheme(extras).look.id}
+      firstName={details?.first_name ?? ''}
+      teacher={picked ? teacher : null}
+      teaches={accentLabel ? [langLabel, accentLabel] : [langLabel]}
+      lessons={lessonsWith}
+      plan={plan}
+      usage={usage}
+      blocked={blocked}
+      tiles={tiles}
+      onStart={() => setInSession(true)}
+      onPlan={() => setInPlan(true)}
+      onAccount={() => setInAccount(true)}
+      onProfile={() => setInProfile(true)}
+      onSwitch={() => setChoosing('change')}
+    />
   );
 }

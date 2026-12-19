@@ -3,6 +3,7 @@
 //   GET  /api/admin/me      → { admin: boolean }
 //   POST /api/admin/skills  { action: 'list' | 'create' | 'update' | 'delete', ... }
 //   POST /api/admin/students { action: 'list' } | { action: 'detail', user_id } | { action: 'extend', user_id, days, minutes }
+//                             | { action: 'create', email, password, first_name, last_name } | { action: 'release', user_id, lang }
 //   POST /api/admin/settings { action: 'get' } | { action: 'set', llm }
 //   POST /api/admin/memory  { action: 'delete', user_id, teacher }
 //
@@ -149,7 +150,7 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
   const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
   type Lesson = { started_at: string; seconds: number; cost_usd: number | null; config: { teacher?: string; lang?: string; interview?: boolean } | null };
   type Skill = { id: number; title: string; instructions: string; teacher: string | null; lang: string | null };
-  const [details, lessons, study, notebooks, skills, exercises, readings, results, words, errors, levels, plans, appointments] = await Promise.all([
+  const [details, lessons, study, notebooks, skills, exercises, readings, results, words, errors, levels, plans, appointments, profiles] = await Promise.all([
     readAll(cfg, `student_details?${mine}&select=*&order=user_id`),
     readAll<Lesson>(cfg, `lesson_sessions?${mine}&select=started_at,seconds,cost_usd,config&order=started_at.desc`),
     readAll(cfg, `study_time?${mine}&select=ended_at,seconds,activity&order=ended_at.desc`),
@@ -164,6 +165,7 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
     readAll(cfg, `level_assessments?${mine}&select=lang,comprehension,speaking,level,summary,strengths,to_work_on,about,created_at&order=created_at.desc`, 1000),
     readAll(cfg, `study_plans?${mine}&select=days,at_time,minutes,timezone,reminder,teacher&order=user_id`),
     readAll(cfg, `appointments?${mine}&status=neq.cancelled&select=starts_at,status,reminder&order=starts_at.desc`, 1000),
+    readAll<{ settings: Record<string, unknown> }>(cfg, `profiles?id=eq.${userId}&select=settings&order=id`, 1),
   ]);
   // Skills qui s'appliquent : celles des profs et des langues que l'élève a déjà choisis.
   const teachers = new Set([...lessons.map((l) => l.config?.teacher), ...notebooks.map((n) => n.teacher)]);
@@ -174,6 +176,7 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
     status: 200,
     body: {
       details: details[0] ?? null,
+      courses: coursesOf(profiles[0]?.settings),
       lessons: lessons.map(({ config, ...l }) => ({ ...l, teacher: config?.teacher ?? null, lang: config?.lang ?? null, interview: config?.interview === true })),
       levels,
       plan: plans[0] ?? null,
@@ -190,11 +193,68 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
   };
 }
 
-async function listUsers(cfg: AccessEnv): Promise<{ id: string; email?: string }[]> {
+type AuthUser = { id: string; email?: string; user_metadata?: { first_name?: string; last_name?: string } };
+
+async function listUsers(cfg: AccessEnv): Promise<AuthUser[]> {
   const res = await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users?per_page=1000`, {
     headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}` },
   });
-  return res.ok ? ((await res.json()) as { users: { id: string; email?: string }[] }).users : [];
+  return res.ok ? ((await res.json()) as { users: AuthUser[] }).users : [];
+}
+
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/** Ouvre le compte d'un élève avec le mot de passe choisi par l'administrateur. Profil et essai gratuit : créés par la base. */
+async function createStudent(cfg: AccessEnv, body: Record<string, unknown>): Promise<AdminResult> {
+  const email = text(body.email, 200).toLowerCase();
+  const password = typeof body.password === 'string' ? body.password : '';
+  const first = text(body.first_name, 80);
+  const last = text(body.last_name, 80);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: 400, body: { error: 'Vérifie l’adresse e-mail.' } };
+  if (!first) return { status: 400, body: { error: 'Indique le prénom.' } };
+  if (password.length < 8 || password.length > 72) return { status: 400, body: { error: 'Choisis un mot de passe de 8 à 72 caractères.' } };
+  const res = await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users`, {
+    method: 'POST',
+    headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, email_confirm: true, user_metadata: { first_name: first, last_name: last } }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { id?: string; error_code?: string };
+  if (!res.ok || !data.id) {
+    if (data.error_code === 'email_exists' || data.error_code === 'user_already_exists') return { status: 409, body: { error: 'Un compte existe déjà avec cette adresse.' } };
+    if (data.error_code === 'weak_password') return { status: 400, body: { error: 'Ce mot de passe est trop simple. Choisis-en un plus long.' } };
+    if (data.error_code === 'validation_failed' || data.error_code === 'email_address_invalid') return { status: 400, body: { error: 'Cette adresse e-mail n’est pas acceptée.' } };
+    console.error('nouvel élève', res.status, data.error_code); // ni adresse ni mot de passe dans les journaux
+    return { status: 502, body: { error: 'Le compte n’a pas pu être créé. Réessaie dans un instant.' } };
+  }
+  // Le compte existe déjà ici : des droits illisibles ne doivent pas faire perdre le mot de passe à l'administrateur.
+  const usage = await fetchUsage(cfg, data.id).catch(() => null);
+  return { status: 200, body: { student: { user_id: data.id, email, name: `${first} ${last}`.trim(), usage, week_seconds: 0, month_seconds: 0, last_active: null } } };
+}
+
+type Course = { lang: string; teacher: string };
+
+/** Langues choisies par l'élève (2 au plus) et leurs profs. */
+function coursesOf(settings: Record<string, unknown> | undefined): Course[] {
+  try {
+    const list: unknown = JSON.parse(String(settings?.courses ?? '[]'));
+    return Array.isArray(list) ? list.filter((c) => LANG_IDS.includes(c?.lang) && TEACHER_IDS.includes(c?.teacher)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Retire une langue à l'élève (choisie par erreur) : il pourra en choisir une autre. Son historique est gardé. */
+async function releaseLanguage(cfg: AccessEnv, userId: string, lang: unknown): Promise<AdminResult> {
+  const res = await rest(cfg, `profiles?id=eq.${userId}&select=settings`);
+  const settings = res.ok ? ((await res.json()) as { settings: Record<string, unknown> }[])[0]?.settings : undefined;
+  if (!settings) return { status: 404, body: { error: 'Élève introuvable.' } };
+  const courses = coursesOf(settings).filter((c) => c.lang !== lang);
+  const done = await rest(cfg, `profiles?id=eq.${userId}`, {
+    method: 'PATCH',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ settings: { ...settings, courses: JSON.stringify(courses) } }),
+  });
+  return done.ok ? { status: 200, body: { courses } } : { status: 502, body: { error: 'Modification impossible pour le moment.' } };
 }
 
 const intIn = (v: unknown, max: number): number | null =>
@@ -230,7 +290,7 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
           part.map(async (u) => ({
             user_id: u.id,
             email: u.email ?? u.id,
-            name: nameOf.get(u.id) ?? null,
+            name: nameOf.get(u.id) ?? ([u.user_metadata?.first_name, u.user_metadata?.last_name].filter(Boolean).join(' ') || null),
             usage: await fetchUsage(cfg, u.id),
             ...(work.get(u.id) ?? { week_seconds: 0, month_seconds: 0, last_active: null }),
           })),
@@ -242,6 +302,11 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
   if (body.action === 'detail') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
     return studentDetail(cfg, body.user_id);
+  }
+  if (body.action === 'create') return createStudent(cfg, body);
+  if (body.action === 'release') {
+    if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
+    return releaseLanguage(cfg, body.user_id, body.lang);
   }
   if (body.action !== 'extend') return { status: 400, body: { error: 'Action inconnue.' } };
 

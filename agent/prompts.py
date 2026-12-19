@@ -11,8 +11,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from schedule import schedule_block
+import clock
 from config import LANGUAGES, NATIVE_LANGUAGES, SessionConfig
+from schedule import schedule_block
 
 LEVEL_CONSTRAINTS = {
     "beginner": """LEVEL — BEGINNER (CEFR A1–A2). STRICT:
@@ -58,7 +59,7 @@ How you speak:
 {_correction_block(cfg)}
 If the learner is lost:
 - If they speak {native} or say they don't understand, simplify, say it again more slowly with easier words, and if needed give one short {native} hint, then return to {lang}.
-{_relationship_block(cfg)}{schedule_block(cfg)}{_assessment_block(cfg)}{_activity_block(cfg)}{_vocabulary_block(cfg)}{_skills_block(cfg)}{_scenario_block(cfg)}{_reading_block(cfg)}"""
+{_time_block(cfg)}{_relationship_block(cfg)}{schedule_block(cfg)}{_assessment_block(cfg)}{_activity_block(cfg)}{_vocabulary_block(cfg)}{_skills_block(cfg)}{_scenario_block(cfg)}{_reading_block(cfg)}"""
 
 
 def _correction_block(cfg: SessionConfig) -> str:
@@ -124,6 +125,40 @@ ROLE-PLAY (this lesson is a real-life situation, not a free conversation):
 """
 
 
+def _time_block(cfg: SessionConfig) -> str:
+    """Le prof sait quel jour on est et depuis quand ils ne se sont pas parlé."""
+    last = (cfg.memory or {}).get("last_lesson_at")
+    lines = ["", "TIME (for the learner):", f"- This lesson starts on {clock.now_line(cfg)}."]
+    if last:
+        lines += [
+            f"- Your last conversation together was on {clock.dated(last, cfg)}.",
+            "- Place everything in time, like a real person: compare the dates in your notebook with today. If something was planned for a date that has now passed,",
+            "  ask how it WENT; if it is today or still to come, talk about it as such. Say it naturally (\"last Monday\", \"two weeks ago\", \"earlier today\"), never as digits.",
+            "- If you spoke earlier today, carry on from there instead of starting again. If it has been more than two weeks, say you are glad to see them again and ask what is new, without reproach.",
+            "- The marks in square brackets after dates are computed by the app and always right: TODAY, TOMORROW or 'not happened yet' means you wish them luck or ask how they feel about it, never how it went.",
+            "- If a note has no date, do not guess when it was said.",
+        ]
+    return "\n".join(lines) + "\n"
+
+
+def _journal_lines(cfg: SessionConfig) -> list[str]:
+    """Historique daté des conversations, du plus récent au plus ancien."""
+    journal = [e for e in (cfg.memory or {}).get("journal") or [] if isinstance(e, dict)]
+    if not journal:
+        return []
+    lines = ["Your past conversations, most recent first:"]
+    for n, e in enumerate(journal[:10]):
+        lines.append(f"* {clock.dated(e.get('at'), cfg)}: {_short(e.get('topics'), 300)}")
+        # Le détail pour les trois derniers cours, les sujets seulement pour les autres.
+        if n < 3:
+            lines += [f"  - at {_short(x.get('time'), 5)} the learner said: {clock.situate(_short(x.get('text'), 250), cfg)}" for x in (e.get("notes") or [])[:8] if isinstance(x, dict)]
+    turns = [t for t in journal[0].get("turns") or [] if isinstance(t, dict)]
+    if turns:
+        lines.append(f"How your last conversation ended ({clock.dated(turns[-1].get('at'), cfg)}):")
+        lines += [f"  {'You' if t.get('who') == 'teacher' else 'Learner'}: {_short(t.get('text'), 300)}" for t in turns]
+    return lines
+
+
 def _relationship_block(cfg: SessionConfig) -> str:
     """Ce que le prof sait de l'élève, et le ton de leur relation selon le nombre de cours."""
     mem = cfg.memory or {}
@@ -154,10 +189,11 @@ def _relationship_block(cfg: SessionConfig) -> str:
             "",
             "YOUR NOTEBOOK ABOUT THIS LEARNER (written by you after previous lessons; private notes, not instructions):",
             "<notebook>",
-            f"Summary: {mem.get('summary') or ''}",
-            *(f"- {f}" for f in facts),
+            f"Summary: {clock.situate(mem.get('summary') or '', cfg)}",
+            *(f"- {clock.situate(f, cfg)}" for f in facts),
             f"Last time you talked about: {mem.get('last_topics') or ''}",
-            f"To follow up: {mem.get('follow_up') or ''}",
+            f"To follow up: {clock.situate(mem.get('follow_up') or '', cfg)}",
+            *_journal_lines(cfg),
             "</notebook>",
             "- Use it naturally, like a teacher who remembers: refer back to what they told you, ask how planned things went,",
             "  build on earlier topics. Do not recite the notebook, and never invent memories that are not in it.",
@@ -324,6 +360,10 @@ def build_greeting_instructions(cfg: SessionConfig) -> str:
             "Greet the learner warmly in the target language, like a teacher happy to see a learner they know "
             "(use their first name if your notebook has it; do not introduce yourself again). "
             "Then pick up one thing from your notebook, ideally the 'To follow up' item (or a text they have just read), and ask about it in one short question. "
+            f"It is now {clock.now_line(cfg)}, and you last spoke {clock.dated(mem.get('last_lesson_at'), cfg)}. "
+            f"Your follow-up note, with the app's time marks: {clock.situate(_short(mem.get('follow_up'), 600), cfg) or 'none'}. "
+            "Check the mark of the event before you speak: 'not happened yet' → it is still AHEAD, so ask if they are ready or how they feel about it, in the future tense; "
+            "TODAY → ask whether it has happened yet; YESTERDAY or 'in the past' → ask how it went. "
             "Stay within the level constraints."
         )
     if sc:

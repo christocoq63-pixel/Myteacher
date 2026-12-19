@@ -8,6 +8,7 @@ import { type Assessment, canInterview } from './levels';
 import { PasswordField } from './PasswordField';
 import type { StudentDetails } from './studentDetails';
 import { StudentDetailsForm } from './StudentDetailsForm';
+import { LookPicker } from './LookPicker';
 
 type Props = {
   email: string;
@@ -21,10 +22,12 @@ type Props = {
     onChange: (changes: Partial<Choice>) => void;
     onInterview: () => void;
   };
+  /** Look et couleur de l'appli. */
+  looks?: { extras: Record<string, string>; onChange: (changes: Record<string, string>) => void };
   onDone: () => void;
 };
 
-export function AccountScreen({ email, recovery = false, profile, learning, onDone }: Props) {
+export function AccountScreen({ email, recovery = false, profile, learning, looks, onDone }: Props) {
   const langLabel = OPTIONS.lang.options.find((o) => o.value === learning?.choice.lang)?.label.toLowerCase();
   const [detailsSaved, setDetailsSaved] = useState(false);
   const [password, setPassword] = useState('');
@@ -69,12 +72,13 @@ export function AccountScreen({ email, recovery = false, profile, learning, onDo
           )}
           {canInterview(learning.choice.lang) && (
             <button className="secondary" disabled={!learning.canStart} onClick={learning.onInterview}>
-              🎯 {learning.assessment ? 'Refaire mon entretien de niveau' : 'Trouver mon niveau en 3 minutes'}
+              {learning.assessment ? 'Refaire mon entretien de niveau' : 'Trouver mon niveau en 3 minutes'}
             </button>
           )}
           <Chips label="Ma langue" options={OPTIONS.native.options} value={learning.choice.native} onChange={(native) => learning.onChange({ native })} />
         </section>
       )}
+      {looks && <LookPicker {...looks} />}
       {profile && (
         <>
           <h2 className="account-title">Ma fiche</h2>

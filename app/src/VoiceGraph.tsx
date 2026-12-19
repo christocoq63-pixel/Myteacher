@@ -123,7 +123,7 @@ export function VoiceGraph({ track }: { track?: MediaStreamTrack }) {
 
       g.clearRect(0, 0, w, h);
       // Ligne du milieu = ta voix habituelle.
-      g.strokeStyle = '#1e3a5f22';
+      g.strokeStyle = '#10131f1f';
       g.lineWidth = 1 * dpr;
       g.setLineDash([6 * dpr, 6 * dpr]);
       g.beginPath();
@@ -133,7 +133,8 @@ export function VoiceGraph({ track }: { track?: MediaStreamTrack }) {
       g.setLineDash([]);
 
       // La mélodie.
-      g.strokeStyle = '#e8735a';
+      const brand = getComputedStyle(document.documentElement).getPropertyValue('--brand').trim();
+      g.strokeStyle = brand;
       g.lineWidth = 5 * dpr;
       g.lineCap = 'round';
       g.lineJoin = 'round';
@@ -155,7 +156,7 @@ export function VoiceGraph({ track }: { track?: MediaStreamTrack }) {
       // Point « maintenant ».
       const last = points[points.length - 1];
       if (last?.st != null) {
-        g.fillStyle = '#e8735a';
+        g.fillStyle = brand;
         g.beginPath();
         g.arc(w - 4 * dpr, yOf(last.st), 7 * dpr, 0, Math.PI * 2);
         g.fill();

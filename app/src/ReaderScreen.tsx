@@ -1,20 +1,21 @@
 // Lecture de vrais textes (Wikipédia) par sujet, version simplifiée au niveau
 // de l'élève, mots cliquables et lexique personnel (reprise du lecteur de MonProf).
+import { Icon } from './Icon';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { authHeaders, supabase } from './auth';
 import { useReadAloud } from './readAloud';
 import { useStudyTime } from './studyTime';
 
 const TOPICS: { id: string; label: string }[] = [
-  { id: 'travel', label: '✈️ Voyage' },
-  { id: 'food', label: '🍲 Cuisine' },
-  { id: 'culture', label: '🎭 Culture' },
-  { id: 'history', label: '🏛️ Histoire' },
-  { id: 'science', label: '🔭 Sciences' },
-  { id: 'nature', label: '🌿 Nature' },
-  { id: 'sport', label: '⚽ Sport' },
-  { id: 'tech', label: '💻 Technologie' },
-  { id: 'health', label: '🧘 Santé' },
+  { id: 'travel', label: 'Voyage' },
+  { id: 'food', label: 'Cuisine' },
+  { id: 'culture', label: 'Culture' },
+  { id: 'history', label: 'Histoire' },
+  { id: 'science', label: 'Sciences' },
+  { id: 'nature', label: 'Nature' },
+  { id: 'sport', label: 'Sport' },
+  { id: 'tech', label: 'Technologie' },
+  { id: 'health', label: 'Santé' },
 ];
 
 type Article = { title: string; url: string; text: string; lang: string };
@@ -257,16 +258,16 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
               <div className="read-aloud">
                 {!aloud.state ? (
                   <button className="secondary" onClick={() => void aloud.playFrom(0)} disabled={!paragraphs.length}>
-                    🔊 Écouter le texte lu par {teacherName}
+                    <Icon name="sound" />Écouter le texte lu par {teacherName}
                   </button>
                 ) : (
                   <>
                     {aloud.state.paused ? (
-                      <button className="secondary" onClick={aloud.resume}>▶ Reprendre</button>
+                      <button className="secondary" onClick={aloud.resume}><Icon name="play" />Reprendre</button>
                     ) : (
-                      <button className="secondary" onClick={aloud.pause} disabled={aloud.state.loading}>⏸ Pause</button>
+                      <button className="secondary" onClick={aloud.pause} disabled={aloud.state.loading}><Icon name="pause" />Pause</button>
                     )}
-                    <button className="secondary" onClick={aloud.stop}>⏹ Arrêter</button>
+                    <button className="secondary" onClick={aloud.stop}><Icon name="stop" />Arrêter</button>
                     <span className="muted">
                       {aloud.state.loading ? 'Préparation de la voix…' : `Paragraphe ${aloud.state.index + 1} / ${paragraphs.length}`}
                     </span>
@@ -283,7 +284,7 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
               <div className="discuss">
                 <p>Tu as fini ? Parle de ce texte avec ton prof : questions sur le texte, ton avis, et les mots du texte à réutiliser.</p>
                 <button className="start" disabled={!canTalk || !text} onClick={() => { aloud.stop(); recordRead(article); if (text) onDiscuss({ title: article.title, text: excerpt(text) }); }}>
-                  💬 Discuter de ce texte avec {teacherName}
+                  <Icon name="chat" />Discuter de ce texte avec {teacherName}
                 </button>
               </div>
               {lastTopic && <button className="secondary" onClick={() => void load({ topic: lastTopic })} disabled={Boolean(loading)}>Un autre texte sur ce sujet</button>}
@@ -292,7 +293,7 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
 
           {picked && (
             <aside className="word-card" role="dialog" aria-label={`Le mot ${picked.word}`}>
-              <button className="close ghost" onClick={() => setPicked(null)} aria-label="Fermer">✕</button>
+              <button className="close ghost" onClick={() => setPicked(null)} aria-label="Fermer"><Icon name="close" /></button>
               <h3 dir="auto">{picked.info?.lemma || picked.word}</h3>
               {picked.error && <p className="warn">{picked.error}</p>}
               {!picked.info && !picked.error && <p>…</p>}
@@ -347,7 +348,7 @@ function Lexicon({ lang }: { lang: string }) {
             <b dir="auto">{x.word}</b> — {x.translation}
             {x.example && <p className="example" dir="auto">« {x.example} »</p>}
           </div>
-          <button className="ghost" onClick={() => void remove(x.id)} aria-label={`Supprimer ${x.word}`}>🗑</button>
+          <button className="ghost" onClick={() => void remove(x.id)} aria-label={`Supprimer ${x.word}`}><Icon name="trash" /></button>
         </li>
       ))}
     </ul>

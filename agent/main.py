@@ -189,6 +189,7 @@ async def entrypoint(ctx: JobContext) -> None:
     to_review: list[tuple] = []  # phrase de l'élève en attente de la réponse du prof
 
     transcript: list[tuple[str, str]] = []  # pour mettre à jour la mémoire du prof en fin de cours
+    said_at: list[datetime] = []  # date et heure de chaque phrase de transcript
 
     @session.on("conversation_item_added")
     def _on_item(ev) -> None:
@@ -198,6 +199,7 @@ async def entrypoint(ctx: JobContext) -> None:
         text = item.text_content
         if text and item.role in ("user", "assistant"):
             transcript.append((item.role, text))
+            said_at.append(datetime.now(timezone.utc))
         if item.role == "assistant":
             if text and to_review:
                 asyncio.create_task(_check_reply(to_review.pop(), text))
@@ -222,7 +224,7 @@ async def entrypoint(ctx: JobContext) -> None:
         # Le prof met son carnet à jour avant de partir (compté dans le coût du cours).
         if not cfg.interview:
             memory_cost, _ = await asyncio.gather(
-                update_memory(cfg, cfg.memory, transcript), record_vocabulary_use(cfg, transcript)
+                update_memory(cfg, cfg.memory, transcript, said_at), record_vocabulary_use(cfg, transcript)
             )
             tracker.aux_llm_usd += memory_cost
         tracker.log_summary()

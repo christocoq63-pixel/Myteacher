@@ -1,5 +1,5 @@
-// Choix du prof : demandé une seule fois, puis une simple carte avec « Changer de prof ».
-// Dans la liste, les profs avec qui l'élève a déjà parlé sont en haut.
+// Choix du prof : demandé une seule fois, puis avec « Changer de prof » depuis l'accueil.
+// les profs avec qui l'élève a déjà parlé sont en haut.
 import { supabase } from './auth';
 import { TEACHERS, type Teacher, teacherById } from './catalog';
 import { TeacherPortrait } from './TeacherPortrait';
@@ -21,34 +21,14 @@ export async function loadUsedTeachers(): Promise<UsedTeacher[]> {
 type Props = {
   selected: string;
   used: UsedTeacher[];
-  open: boolean;
-  subtitle: string; // ce que le prof enseigne
-  onOpen: () => void;
-  onProfile: () => void;
+  /** Prof déjà pris pour l'autre langue. */
+  exclude?: string;
   onPick: (id: string) => void;
 };
 
-export function TeacherPicker({ selected, used, open, subtitle, onOpen, onProfile, onPick }: Props) {
+export function TeacherPicker({ selected, used, exclude, onPick }: Props) {
   const voiceLabel = (t: Teacher) => (t.gender === 'female' ? 'voix féminine' : 'voix masculine');
   const lessonsWith = (id: string) => used.find((u) => u.id === id)?.lessons ?? 0;
-
-  if (!open) {
-    const t = teacherById(selected);
-    const n = lessonsWith(t.id);
-    return (
-      <section className="my-teacher" aria-label="Ton prof">
-        <TeacherPortrait id={t.id} size={64} />
-        <div>
-          <b>{t.name}</b>
-          <small>{subtitle}{n > 0 && ` · ${n} cours ensemble`}</small>
-        </div>
-        <div className="my-teacher-actions">
-          <button type="button" className="secondary" onClick={onProfile}>Son profil</button>
-          <button type="button" className="secondary" onClick={onOpen}>Changer de prof</button>
-        </div>
-      </section>
-    );
-  }
 
   const group = (title: string, list: Teacher[]) => (
     <fieldset className="field">
@@ -57,7 +37,7 @@ export function TeacherPicker({ selected, used, open, subtitle, onOpen, onProfil
         {list.map((t) => (
           <button key={t.id} type="button" aria-pressed={selected === t.id} onClick={() => onPick(t.id)}
             className={selected === t.id ? `teacher-card ${t.gender} selected` : `teacher-card ${t.gender}`}>
-            <TeacherPortrait id={t.id} size={60} />
+            <TeacherPortrait id={t.id} size={84} />
             <span className="teacher-name">{t.name}</span>
             <small>{lessonsWith(t.id) > 0 ? `${lessonsWith(t.id)} cours` : voiceLabel(t)}</small>
           </button>
@@ -65,12 +45,12 @@ export function TeacherPicker({ selected, used, open, subtitle, onOpen, onProfil
       </div>
     </fieldset>
   );
-  const known = used.map((u) => teacherById(u.id));
-  const others = TEACHERS.filter((t) => lessonsWith(t.id) === 0);
+  const known = used.filter((u) => u.id !== exclude).map((u) => teacherById(u.id));
+  const others = TEACHERS.filter((t) => lessonsWith(t.id) === 0 && t.id !== exclude);
   return (
     <>
       {known.length > 0 && group('Les profs que tu connais', known)}
-      {others.length > 0 && group(known.length > 0 ? 'Les autres profs' : 'Choisis ton prof', others)}
+      {others.length > 0 && group(known.length > 0 ? 'Les autres profs' : 'Tous les profs', others)}
     </>
   );
 }

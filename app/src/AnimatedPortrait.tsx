@@ -52,12 +52,13 @@ export function AnimatedPortrait({ teacher, name, state, track }: Props) {
       smile.style.display = speaking ? 'none' : '';
       open.style.display = speaking ? '' : 'none';
       if (!speaking) return;
-      const y = 59;
-      lips.setAttribute('d', `M${50 - width} ${y} Q50 ${y - height * 0.7} ${50 + width} ${y} Q50 ${y + height * 1.7} ${50 - width} ${y} Z`);
-      teeth.setAttribute('width', String(width));
-      teeth.setAttribute('x', String(50 - width / 2));
-      teeth.setAttribute('y', String(y - height * 0.3));
-      teeth.setAttribute('height', String(Math.min(1.6, height * 0.35)));
+      // Bouche centrée en (151, 180) dans le dessin du prof, 2,4 fois plus grand que ces mesures.
+      const [x, y, w, h] = [151, 180, width * 2.4, height * 2.4];
+      lips.setAttribute('d', `M${x - w} ${y} Q${x} ${y - h * 0.7} ${x + w} ${y} Q${x} ${y + h * 1.7} ${x - w} ${y} Z`);
+      teeth.setAttribute('width', String(w));
+      teeth.setAttribute('x', String(x - w / 2));
+      teeth.setAttribute('y', String(y - h * 0.3));
+      teeth.setAttribute('height', String(Math.min(4, h * 0.35)));
     };
     draw();
     return () => {
@@ -71,7 +72,7 @@ export function AnimatedPortrait({ teacher, name, state, track }: Props) {
 
   return (
     <div ref={root} className={`animated-portrait is-${state}`} role="img" aria-label={name}>
-      <TeacherPortrait id={teacher} size={200} live />
+      <TeacherPortrait id={teacher} shape="bust" live />
     </div>
   );
 }

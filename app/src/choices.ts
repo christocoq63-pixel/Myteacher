@@ -62,7 +62,7 @@ export const OPTIONS: Record<Exclude<keyof Choice, 'teacher' | 'accent' | 'speed
   avatar: {
     label: 'Avatar',
     options: [
-      { value: 'portrait', label: 'Vignette animée' },
+      { value: 'portrait', label: 'Portrait animé' },
       { value: 'local', label: 'Personnage 3D' },
       { value: 'simli', label: 'Vidéo réaliste' },
     ],
@@ -74,7 +74,7 @@ export const DEFAULT_CHOICE: Choice = {
   level: 'beginner',
   native: 'fr',
   tts: 'deepgram',
-  avatar: 'local',
+  avatar: 'portrait',
   teacher: 'anna',
   accent: 'en-US',
   speed: '1',

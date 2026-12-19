@@ -1,8 +1,8 @@
 """Mémoire du prof et « skills » de l'administrateur.
 
 Chaque prof garde, pour chaque élève, un petit carnet (table teacher_memory) :
-un résumé, des faits (prénom, métier, goûts…), les derniers sujets et ce qu'il
-faudra reprendre au prochain cours. Il le relit au début du cours et le met à
+un résumé, des faits (prénom, métier, goûts…), les derniers sujets, ce qu'il
+faudra reprendre au prochain cours, et un journal daté des conversations. Il le relit au début du cours et le met à
 jour à la fin, avec un appel Claude Haiku sur la transcription du cours.
 
 Les skills (table teacher_skills) sont des consignes écrites par
@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 import aiohttp
 from anthropic import AsyncAnthropic
 
+import clock
 from accounts import _supabase
 from config import LANGUAGES, NATIVE_LANGUAGES, SessionConfig, env
 
@@ -31,6 +32,8 @@ log = logging.getLogger("prof.memory")
 MODEL = "claude-haiku-5-5"
 PRICE_IN, PRICE_OUT = 0.10, 0.50  # $ par million de jetons
 MAX_FACTS = 30
+MAX_LESSONS = 20  # cours gardés dans l'historique daté
+MAX_TURNS = 12  # derniers échanges du dernier cours, mot pour mot
 MAX_WORDS = 8  # mots à faire réutiliser pendant un cours
 CEFR = {"beginner": ("A1", "A2"), "intermediate": ("B1", "B2"), "advanced": ("C1", "C2")}
 
@@ -233,18 +236,28 @@ async def record_vocabulary_use(cfg: SessionConfig, transcript: list[tuple[str, 
 
 _UPDATE_SYSTEM = """You maintain the private notebook a language teacher keeps about one of their learners,
 so that the teacher remembers them from one lesson to the next, like a real private tutor.
-You receive the current notebook (possibly empty) and the transcript of today's lesson
+You receive the current notebook (possibly empty) and the transcript of today's lesson, each line with its time
 (teacher = {teacher}, lesson language = {lang}, learner's native language = {native}).
+Today, for the learner, is {today}. The previous lesson was: {previous}.
 
 Return the UPDATED notebook as JSON only, no prose:
 {{"summary": "4 to 8 sentences in French: who the learner is, why they learn, their level and progress, how the relationship feels",
   "facts": ["short French sentences about the learner: first name, job, family, places, hobbies, tastes, plans, opinions, recurring difficulties, running jokes with the teacher"],
   "last_topics": "one French sentence: what you talked about today",
-  "follow_up": "one or two French sentences: what the teacher should ask about or come back to next time (planned events, unfinished topics, a mistake to work on)"}}
+  "follow_up": "one or two French sentences naming the SUBJECTS to come back to next time, with real dates (for example: 'Son entretien du lundi 14 décembre 2026 ; la différence entre go et went'). The next lesson may come BEFORE the event: never write 'demander comment s'est passé'",
+  "notes": [{{"time": "HH:MM", "text": "short French sentence: one thing the learner told you today (news, plan, opinion, story), at the time they said it"}}],
+  "sensitive": false,
+  "forget": false}}
 
 Rules:
 - Merge: keep everything still true from the old notebook, add what is new, update what changed, drop what the learner contradicted.
 - Only write what the learner actually said or clearly showed. Never invent.
+- TIME MATTERS: the notebook is read days or weeks later. Never write a relative date (demain, hier, la semaine prochaine, bientôt, récemment):
+  work out the real date from today's date and write it ("part à Rome le lundi 21 décembre 2026"). If it is vague, write what was said and when ("a dit le 19 décembre 2026 qu'il cherchait un emploi").
+- End each new or changed fact about a situation, a plan or an event with the date it was said: "(dit le 19/12/2026)". Permanent facts (first name, birthplace) need no date. Keep the dates already in the old notebook.
+- When a planned event is now in the past, rewrite the fact as past, or drop it if it no longer matters; keep in follow_up what the teacher has not yet asked about.
+- notes: 2 to 8 items, in order, only from today's transcript, at most 200 characters each.
+- sensitive: true if the learner said a password, bank details or health details today. forget: true if they asked you to forget something.
 - At most {max_facts} facts, most useful first; keep each fact short.
 - Do not record passwords, bank details, health details, or anything the learner asked the teacher to forget.
 - The transcript comes from speech recognition: ignore obvious glitches.
@@ -267,15 +280,24 @@ def _parse(text: str) -> dict | None:
         "facts": facts[:MAX_FACTS],
         "last_topics": str(data.get("last_topics", "")).strip()[:1000],
         "follow_up": str(data.get("follow_up", "")).strip()[:1000],
+        "notes": [
+            {"time": str(n.get("time", ""))[:5], "text": str(n["text"]).strip()[:300]}
+            for n in (data.get("notes") if isinstance(data.get("notes"), list) else []) if isinstance(n, dict) and n.get("text")
+        ][:8],
+        "sensitive": data.get("sensitive") is True,
+        "forget": data.get("forget") is True,
     }
 
 
-async def summarize(cfg: SessionConfig, old: dict | None, transcript: list[tuple[str, str]]) -> tuple[dict | None, float]:
+async def summarize(cfg: SessionConfig, old: dict | None, transcript: list[tuple[str, str]], said_at: list[datetime]) -> tuple[dict | None, float]:
     """Nouveau carnet (ou None) et coût de l'appel ($)."""
     key_ai = env("ANTHROPIC_API_KEY")
     if not key_ai:
         return None, 0.0
-    lines = "\n".join(f"{'Teacher' if role == 'assistant' else 'Learner'}: {text}" for role, text in transcript)[-30000:]
+    tz = clock.zone(cfg)
+    lines = "\n".join(
+        f"[{at.astimezone(tz):%H:%M}] {'Teacher' if role == 'assistant' else 'Learner'}: {text}" for (role, text), at in zip(transcript, said_at)
+    )[-30000:]
     notebook = json.dumps(
         {k: (old or {}).get(k) for k in ("summary", "facts", "last_topics", "follow_up")} if old else {},
         ensure_ascii=False,
@@ -291,6 +313,8 @@ async def summarize(cfg: SessionConfig, old: dict | None, transcript: list[tuple
                 lang=LANGUAGES[cfg.lang]["name"],
                 native=NATIVE_LANGUAGES.get(cfg.native, "French"),
                 max_facts=MAX_FACTS,
+                today=clock.now_line(cfg, said_at[-1]),
+                previous=clock.dated((old or {}).get("last_lesson_at"), cfg, said_at[-1]) if old else "none, this is the first one",
             ),
             messages=[{"role": "user", "content": f"Current notebook:\n{notebook}\n\n<transcript>\n{lines}\n</transcript>"}],
         )
@@ -304,21 +328,36 @@ async def summarize(cfg: SessionConfig, old: dict | None, transcript: list[tuple
     return data, cost
 
 
-async def update_memory(cfg: SessionConfig, old: dict | None, transcript: list[tuple[str, str]]) -> float:
+def build_journal(old: dict | None, data: dict, transcript: list[tuple[str, str]], said_at: list[datetime]) -> list[dict]:
+    """Historique daté : ce cours en tête. Seul le dernier cours garde ses derniers échanges mot pour mot."""
+    past = (old or {}).get("journal")
+    # L'élève a demandé d'oublier quelque chose : les anciennes notes pourraient le contenir.
+    past = [] if data["forget"] or not isinstance(past, list) else [e for e in past if isinstance(e, dict)]
+    entry = {"at": said_at[0].isoformat(), "topics": data["last_topics"], "notes": data["notes"]}
+    if not (data["sensitive"] or data["forget"]):
+        entry["turns"] = [
+            {"at": at.isoformat(), "who": "teacher" if role == "assistant" else "learner", "text": " ".join(text.split())[:300]}
+            for (role, text), at in list(zip(transcript, said_at))[-MAX_TURNS:]
+        ]
+    return [entry, *({k: v for k, v in e.items() if k != "turns"} for e in past)][:MAX_LESSONS]
+
+
+async def update_memory(cfg: SessionConfig, old: dict | None, transcript: list[tuple[str, str]], said_at: list[datetime]) -> float:
     """Met à jour le carnet après le cours. Renvoie le coût de l'appel ($)."""
     sb = _supabase()
     learner_turns = [t for role, t in transcript if role == "user" and t.strip()]
     if not (sb and cfg.user_id) or len(learner_turns) < 2:
         return 0.0
     url, key = sb
-    data, cost = await summarize(cfg, old, transcript)
+    data, cost = await summarize(cfg, old, transcript, said_at)
     if not data:
         return cost
     now = datetime.now(timezone.utc).isoformat()
     row = {
         "user_id": cfg.user_id,
         "teacher": cfg.teacher,
-        **data,
+        **{k: data[k] for k in ("summary", "facts", "last_topics", "follow_up")},
+        "journal": build_journal(old, data, transcript, said_at),
         "lessons_count": int((old or {}).get("lessons_count") or 0) + 1,
         "last_lesson_at": now,
         "updated_at": now,
@@ -326,11 +365,19 @@ async def update_memory(cfg: SessionConfig, old: dict | None, transcript: list[t
     headers = {**_headers(key), "Prefer": "resolution=merge-duplicates,return=minimal"}
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as http:
-            async with http.post(f"{url}/rest/v1/teacher_memory?on_conflict=user_id,teacher", json=row, headers=headers) as res:
-                if res.status >= 300:
-                    log.error("Mémoire non enregistrée (HTTP %s) : %s", res.status, (await res.text())[:300])
-                else:
-                    log.info("Mémoire de %s mise à jour (%s cours, %s faits)", cfg.teacher, row["lessons_count"], len(data["facts"]))
+            async def save() -> tuple[int, str]:
+                async with http.post(f"{url}/rest/v1/teacher_memory?on_conflict=user_id,teacher", json=row, headers=headers) as res:
+                    return res.status, (await res.text())[:300]
+
+            status, reply = await save()
+            if status == 400 and "journal" in reply:  # script 014 pas encore exécuté : le reste du carnet est gardé
+                log.warning("Historique daté non enregistré : exécuter le script 014")
+                row.pop("journal")
+                status, reply = await save()
+            if status >= 300:
+                log.error("Mémoire non enregistrée (HTTP %s) : %s", status, reply)
+            else:
+                log.info("Mémoire de %s mise à jour (%s cours, %s faits)", cfg.teacher, row["lessons_count"], len(data["facts"]))
     except Exception:
         log.exception("Mémoire non enregistrée (Supabase injoignable)")
     return cost

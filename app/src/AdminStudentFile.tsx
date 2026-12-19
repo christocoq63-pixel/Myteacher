@@ -10,8 +10,9 @@ import { rhythm } from './studyPlan';
 import { countryName, type StudentDetails } from './studentDetails';
 import { type DayWork, WorkChart } from './WorkChart';
 
-type Notebook = { teacher: string; summary: string; facts: string[]; last_topics: string; follow_up: string; lessons_count: number; last_lesson_at: string | null };
+type Notebook = { teacher: string; summary: string; facts: string[]; last_topics: string; follow_up: string; lessons_count: number; last_lesson_at: string | null; journal?: { at: string; topics: string; notes?: { time: string; text: string }[] }[] };
 type Detail = {
+  courses: { lang: string; teacher: string }[];
   details: StudentDetails | null;
   lessons: { started_at: string; seconds: number; cost_usd: number | null; teacher: string | null; lang: string | null; interview?: boolean }[];
   plan: { days: number[]; at_time: string; minutes: number; timezone: string; reminder: string; teacher: string } | null;
@@ -75,6 +76,16 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
     }
   };
 
+  const release = async (lang: string) => {
+    if (!window.confirm(`Retirer la langue « ${langLabel(lang)} » à ${student.name ?? student.email} ? Une autre langue pourra être choisie. L’historique est gardé.`)) return;
+    try {
+      const { courses } = await adminCall<Pick<Detail, 'courses'>>('students', { action: 'release', user_id: userId, lang });
+      setDetail((d) => d && { ...d, courses });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
   const total = detail ? detail.lessons.reduce((n, l) => n + l.seconds, 0) + detail.study.reduce((n, s) => n + s.seconds, 0) : 0;
   const cost = detail?.lessons.reduce((n, l) => n + (Number(l.cost_usd) || 0), 0) ?? 0;
 
@@ -87,6 +98,19 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
       {!detail && !error && <p className="card">Chargement…</p>}
       {detail && (
         <>
+          {detail.courses.length > 0 && (
+            <section className="card memory-card">
+              <h2>Langues et profs</h2>
+              <ul className="course-list">
+                {detail.courses.map((c) => (
+                  <li key={c.lang}>
+                    <span><b>{langLabel(c.lang)}</b> avec {teacherById(c.teacher).name}</span>
+                    <button className="link danger-link" onClick={() => void release(c.lang)}>Retirer cette langue</button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="card memory-card">
             <h2>Fiche</h2>
             <p><a href={`mailto:${student.email}`}>{student.email}</a></p>
@@ -170,6 +194,17 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
                 {n.facts?.length > 0 && <ul>{n.facts.map((f, j) => <li key={j}>{f}</li>)}</ul>}
                 {n.last_topics && <p className="muted"><b>Derniers sujets :</b> {n.last_topics}</p>}
                 {n.follow_up && <p className="muted"><b>À reprendre :</b> {n.follow_up}</p>}
+                {n.journal && n.journal.length > 0 && (
+                  <details>
+                    <summary>Historique daté des conversations</summary>
+                    {n.journal.map((e) => (
+                      <div key={e.at}>
+                        <p><b>{new Date(e.at).toLocaleString('fr-FR', { dateStyle: 'full', timeStyle: 'short' })}</b><br />{e.topics}</p>
+                        {e.notes && e.notes.length > 0 && <ul>{e.notes.map((x, j) => <li key={j}>{x.time && `${x.time} : `}{x.text}</li>)}</ul>}
+                      </div>
+                    ))}
+                  </details>
+                )}
                 <button className="link danger-link" onClick={() => void forget(n.teacher)}>Effacer ce carnet</button>
               </details>
             ))}

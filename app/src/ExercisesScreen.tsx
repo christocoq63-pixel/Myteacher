@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { authHeaders, supabase } from './auth';
 import { CATEGORY_LABELS } from './categories';
 import { useStudyTime } from './studyTime';
+import { hint } from './vocabulary';
 
 type Exercise = {
   type: 'fill_blank' | 'transform' | 'translate';
@@ -42,6 +43,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
   const [index, setIndex] = useState(0);
   const [answer, setAnswer] = useState('');
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [firstTry, setFirstTry] = useState<string | null>(null); // première réponse, fausse : il reste un essai
   const [checking, setChecking] = useState(false);
   const [score, setScore] = useState(0);
   const [mistakes, setMistakes] = useState<Mistake[]>([]); // le prof en reparlera au prochain cours
@@ -82,6 +84,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
     setScore(0);
     setMistakes([]);
     setAnswer('');
+    setFirstTry(null);
     setVerdict(null);
     setRound((r) => r + 1);
   };
@@ -91,6 +94,11 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
     setChecking(true);
     try {
       const v = await post<Verdict>('/api/exercises/check', { lang, accent, native, exercise: exercises[index], answer });
+      if (!v.correct && firstTry === null) {
+        setFirstTry(answer);
+        setAnswer('');
+        return;
+      }
       setVerdict(v);
       if (v.correct) setScore((s) => s + 1);
       else {
@@ -107,6 +115,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
   const next = () => {
     setIndex((i) => i + 1);
     setAnswer('');
+    setFirstTry(null);
     setVerdict(null);
   };
 
@@ -146,7 +155,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
             }}
           >
             <input
-              key={index}
+              key={`${index}-${firstTry === null ? 1 : 2}`}
               value={answer}
               onChange={(e) => setAnswer(e.target.value)}
               placeholder="Ta réponse"
@@ -160,7 +169,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
             />
             {!verdict ? (
               <button key="check" className="start" disabled={checking || !answer.trim()}>
-                {checking ? 'Vérification…' : 'Vérifier'}
+                {checking ? 'Vérification…' : firstTry === null ? 'Vérifier' : 'Vérifier mon 2e essai'}
               </button>
             ) : (
               // key : nouveau bouton → il prend le focus, et Entrée passe à la suite
@@ -169,9 +178,16 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
               </button>
             )}
           </form>
+          {!verdict && firstTry !== null && (
+            <div className="verdict retry" role="status">
+              <b>Pas encore. Il te reste un essai.</b>
+              <p>Tu as écrit « {firstTry} ».</p>
+              <p>Indice : <span dir="auto" lang={lang}>{hint(exercises[index].answer)}</span></p>
+            </div>
+          )}
           {verdict && (
             <div className={verdict.correct ? 'verdict ok' : 'verdict ko'}>
-              <b>{verdict.correct ? 'Bravo !' : `Réponse attendue : ${exercises[index].answer}`}</b>
+              <b>{verdict.correct ? (firstTry === null ? 'Bravo !' : 'Bravo, trouvé au 2e essai !') : `Réponse attendue : ${exercises[index].answer}`}</b>
               {verdict.feedback && <p>{verdict.feedback}</p>}
               <p className="ex-rule">{exercises[index].explanation}</p>
             </div>

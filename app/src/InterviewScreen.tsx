@@ -9,7 +9,7 @@ import { teacherById } from './catalog';
 import { OPTIONS, type Choice } from './choices';
 import { type PlanView, rhythm, timezone, whenLabel } from './studyPlan';
 import { type Assessment, canInterview, LEVEL_LABELS } from './levels';
-import { MicLevel, MicSelect, STATE_LABEL } from './SessionScreen';
+import { MicButton, MicSelect, STATE_LABEL } from './SessionScreen';
 
 const SECONDS = 180;
 
@@ -19,6 +19,8 @@ type Props = {
   first: boolean;
   /** L'élève a déjà choisi son prof. */
   hasTeacher: boolean;
+  /** Langues déjà choisies ; vide tant que l'élève n'a pas de prof. */
+  langs: string[];
   onChange: (changes: Partial<Choice>) => void;
   onResult: (a: Assessment) => void;
   /** Planning fixé avec le prof, après l'entretien. */
@@ -27,7 +29,7 @@ type Props = {
   onClose: () => void;
 };
 
-export function InterviewScreen({ choice, first, hasTeacher, onChange, onResult, onPlan, onLesson, onClose }: Props) {
+export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, onResult, onPlan, onLesson, onClose }: Props) {
   const [step, setStep] = useState<'intro' | 'live'>('intro');
   const [result, setResult] = useState<Assessment | null>(null);
   const [plan, setPlan] = useState<PlanView | null>(null);
@@ -94,7 +96,7 @@ export function InterviewScreen({ choice, first, hasTeacher, onChange, onResult,
       <label className="field">
         <span>Je veux apprendre</span>
         <select value={choice.lang} onChange={(e) => onChange({ lang: e.target.value })}>
-          {OPTIONS.lang.options.filter((o) => canInterview(o.value)).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {OPTIONS.lang.options.filter((o) => canInterview(o.value) && (!langs.length || langs.includes(o.value))).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           {!canInterview(choice.lang) && <option value={choice.lang} disabled>{langLabel}</option>}
         </select>
       </label>
@@ -245,11 +247,12 @@ function Conversation({ teacherId, teacher, connected, placed, plan, onQuit, onA
     <>
       <header className="session-head">
         <button className="ghost" onClick={onQuit}>{placed ? 'Passer' : '← Arrêter'}</button>
-        <span className={`status status--${state}`}>{connected ? STATE_LABEL[state] ?? state : 'Connexion…'}</span>
+        <span role="status">{connected ? STATE_LABEL[state] ?? state : 'Connexion…'}</span>
       </header>
       <div className="stage">
         <AnimatedPortrait teacher={teacherId} name={teacher} state={state} track={audioTrack?.publication?.track?.mediaStreamTrack} />
       </div>
+      <div className="sheet">
       <div className="session-scroll">
         {placed ? <PlanningNote teacher={teacher} placed={placed} plan={plan} /> : <>
         <div className="interview-time" role="progressbar" aria-label="Temps écoulé" aria-valuemin={0} aria-valuemax={SECONDS} aria-valuenow={Math.min(SECONDS, Math.round(elapsed))}>
@@ -260,24 +263,22 @@ function Conversation({ teacherId, teacher, connected, placed, plan, onQuit, onA
         </p>
         </>}
       </div>
-      <footer className="controls">
-        <MicLevel />
-        <button className={isMicrophoneEnabled ? 'mic on' : 'mic off'} onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}>
-          {isMicrophoneEnabled ? '🎙️ Micro ouvert' : '🔇 Micro coupé'}
-        </button>
         <MicSelect />
-        <button
-          className="ghost"
-          disabled={!placed && (!started || ending)}
-          onClick={() => {
-            if (placed) return onQuit();
-            setFinishing(true);
-            void localParticipant.sendText('1', { topic: 'prof.finish' }).catch(() => setFinishing(false));
-          }}
-        >
-          {placed ? 'Terminer' : 'J’ai fini'}
-        </button>
-      </footer>
+        <footer className="controls">
+          <MicButton enabled={isMicrophoneEnabled} />
+          <button
+            className="pill"
+            disabled={!placed && (!started || ending)}
+            onClick={() => {
+              if (placed) return onQuit();
+              setFinishing(true);
+              void localParticipant.sendText('1', { topic: 'prof.finish' }).catch(() => setFinishing(false));
+            }}
+          >
+            {placed ? 'Terminer' : 'J’ai fini'}
+          </button>
+        </footer>
+      </div>
     </>
   );
 }

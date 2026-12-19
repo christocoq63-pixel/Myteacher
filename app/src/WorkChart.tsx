@@ -45,7 +45,7 @@ export function WorkChart({ days }: { days: DayWork[] }) {
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Travail par jour, ${worked.length} jours travaillés sur ${days.length}. Détail dans le tableau.`}>
           {Array.from({ length: Math.round(top / step) + 1 }, (_, i) => i * step).map((t) => (
             <g key={t}>
-              <line x1={LEFT} x2={W} y1={y(t)} y2={y(t)} stroke="#e6e1d6" />
+              <line x1={LEFT} x2={W} y1={y(t)} y2={y(t)} stroke="#e3e6ee" />
               <text x={LEFT - 8} y={y(t) + 4} textAnchor="end">{t}</text>
             </g>
           ))}
@@ -55,7 +55,7 @@ export function WorkChart({ days }: { days: DayWork[] }) {
             let base = y(0);
             return (
               <g key={i} onPointerEnter={() => setHover(i)} onClick={() => setHover(i)}>
-                <rect x={LEFT + i * band} y={TOP} width={band} height={plot} fill={hover === i ? '#1e3a5f0d' : 'transparent'} />
+                <rect x={LEFT + i * band} y={TOP} width={band} height={plot} fill={hover === i ? '#10131f0d' : 'transparent'} />
                 {parts.map((s, n) => {
                   const last = n === parts.length - 1;
                   const h = (d[s.key] / 60 / top) * plot;

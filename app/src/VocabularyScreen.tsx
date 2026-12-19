@@ -2,7 +2,9 @@
 //   1. Découvrir   : une carte par mot (son, sens, exemple) ;
 //   2. Comprendre  : retrouver la bonne définition ;
 //   3. Utiliser    : écrire le mot dans une phrase ; un mot raté revient à la fin.
+// Chaque question donne droit à 2 essais.
 // Les mots reviennent ensuite en révision à intervalles croissants, et le prof les fait réutiliser en cours.
+import { Icon } from './Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { playText, type VoiceParams } from './readAloud';
 import { useStudyTime } from './studyTime';
@@ -58,7 +60,9 @@ export function VocabularyScreen({ langLabel, level, levelLabel, native, teacher
     );
   }
 
-  const sets = data?.sets.filter((s) => s.kind === kind) ?? [];
+  // Un niveau peut n'avoir que des expressions (ou que des mots) : pas d'onglet vide.
+  const both = data?.sets.some((s) => s.kind === 'word') && data.sets.some((s) => s.kind === 'expression');
+  const sets = data?.sets.filter((s) => !both || s.kind === kind) ?? [];
   return (
     <main className="setup vocabulary">
       <header className="account">
@@ -75,13 +79,13 @@ export function VocabularyScreen({ langLabel, level, levelLabel, native, teacher
           <p className="lead">Apprends les mots ici : {teacherName} te les fera réutiliser pendant les cours.</p>
           {due.length > 0 && (
             <button className="start" onClick={() => setRun({ set: null, items: shuffle(due.slice(0, MAX_REVIEW)) })}>
-              🔁 Réviser {Math.min(due.length, MAX_REVIEW)} mot{due.length > 1 ? 's' : ''}
+              <Icon name="repeat" />Réviser {Math.min(due.length, MAX_REVIEW)} mot{due.length > 1 ? 's' : ''}
             </button>
           )}
-          <div className="tabs" role="tablist">
+          {both && <div className="tabs" role="tablist">
             <button role="tab" aria-selected={kind === 'word'} className={kind === 'word' ? 'tab on' : 'tab'} onClick={() => setKind('word')}>Mots</button>
             <button role="tab" aria-selected={kind === 'expression'} className={kind === 'expression' ? 'tab on' : 'tab'} onClick={() => setKind('expression')}>Expressions</button>
-          </div>
+          </div>}
           <ul className="scenario-list">
             {sets.map((s) => {
               const best = data.best.get(s.id);
@@ -89,11 +93,11 @@ export function VocabularyScreen({ langLabel, level, levelLabel, native, teacher
               return (
                 <li key={s.id}>
                   <button className="scenario-card" onClick={() => setRun({ set: s, items: s.vocab_items })}>
-                    <span className="scenario-emoji" aria-hidden>{best ? '✅' : '📘'}</span>
+                    <span className="scenario-emoji" aria-hidden><Icon name={best ? 'check' : 'words'} /></span>
                     <span>
                       <b>{s.title}</b>
                       <small>
-                        {s.level} · {s.vocab_items.length} {kind === 'word' ? 'mots' : 'expressions'}
+                        {LEVEL_NAMES[s.level] ?? s.level} · {s.vocab_items.length} {s.kind === 'word' ? 'mots' : 'expressions'}
                         {best && ` · meilleur score ${best.score}/${best.total}`}
                         {used > 0 && ` · ${used} déjà employé${used > 1 ? 's' : ''} en cours`}
                       </small>
@@ -108,6 +112,9 @@ export function VocabularyScreen({ langLabel, level, levelLabel, native, teacher
     </main>
   );
 }
+
+/** Débutants : « niveau 1 » parle plus que « A1 ». */
+const LEVEL_NAMES: Record<string, string> = { A1: 'Niveau 1 (A1)', A2: 'Niveau 2 (A2)' };
 
 type Step =
   | { type: 'card'; item: VocabItem }
@@ -143,6 +150,7 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
   const [index, setIndex] = useState(0);
   const [given, setGiven] = useState('');
   const [verdict, setVerdict] = useState<boolean | null>(null);
+  const [firstTry, setFirstTry] = useState<string | null>(null); // première réponse, fausse : il reste un essai
   const [score, setScore] = useState(0);
   const [missed, setMissed] = useState<VocabItem[]>([]);
   const total = run.items.length * (run.set ? 2 : 1); // les cartes et les rattrapages ne comptent pas
@@ -151,6 +159,11 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
   const answer = (value: string) => {
     if (!step || step.type === 'card' || verdict !== null || !value.trim()) return;
     const right = step.type === 'choice' ? value === step.item.definition : isRight(step.item, value);
+    if (!right && firstTry === null) {
+      setFirstTry(value);
+      setGiven('');
+      return;
+    }
     setGiven(value);
     setVerdict(right);
     const item = step.item;
@@ -159,7 +172,7 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
     if (!right) setMissed((m) => (m.some((i) => i.id === item.id) ? m : [...m, item]));
     if (step.type === 'write') {
       if (!right) setSteps((s) => [...s, { type: 'write', item, retry: true }]);
-      if (!step.retry) void saveProgress(nextProgress(progress.get(item.id), item.id, right));
+      if (!step.retry) void saveProgress(nextProgress(progress.get(item.id), item.id, right && firstTry === null)); // trouvé au 2e essai : à revoir bientôt
     }
   };
 
@@ -167,6 +180,7 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
     if (index + 1 >= steps.length && run.set) void saveResult(run.set.id, score, total);
     setIndex((i) => i + 1);
     setGiven('');
+    setFirstTry(null);
     setVerdict(null);
   };
 
@@ -194,7 +208,7 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
             </>
           )}
           <p>Maintenant, sers-t’en à l’oral : {teacherName} connaît ces mots et te donnera l’occasion de les placer.</p>
-          <button className="start" disabled={!canTalk} onClick={onTalk}>💬 Les utiliser avec {teacherName}</button>
+          <button className="start" disabled={!canTalk} onClick={onTalk}><Icon name="chat" />Les utiliser avec {teacherName}</button>
           <button className="secondary" onClick={onQuit}>Revenir aux séries</button>
         </section>
       </main>
@@ -203,6 +217,8 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
 
   const { item } = step;
   const [before, after] = item.sentence.split('___');
+  // Débutant francophone : le choix du sens se fait en français.
+  const inFrench = native === 'fr' && run.set?.level.startsWith('A');
   const meaning = (
     <>
       {native === 'fr' && <p className="vocab-fr">{item.translation_fr}</p>}
@@ -229,7 +245,7 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
             <p className="vocab-example" lang={voice.lang}>
               {before}<b>{item.answer}</b>{after} <Listen key={`${item.id}-ex`} voice={voice} text={full} />
             </p>
-            {item.note && <p className="ex-rule">💡 {item.note}</p>}
+            {item.note && <p className="ex-rule">{item.note}</p>}
             <button key={index} className="start" autoFocus onClick={next}>
               {steps[index + 1]?.type === 'card' ? 'Suivant' : 'Je commence les exercices'}
             </button>
@@ -245,9 +261,9 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
             <p>Quel est le sens ?</p>
             <div className="vocab-options">
               {step.options.map((o) => (
-                <button key={o} lang={voice.lang} disabled={verdict !== null} onClick={() => answer(o)}
-                  className={verdict === null ? 'vocab-option' : o === item.definition ? 'vocab-option right' : o === given ? 'vocab-option wrong' : 'vocab-option'}>
-                  {o}
+                <button key={o} lang={inFrench ? 'fr' : voice.lang} disabled={verdict !== null || o === firstTry} onClick={() => answer(o)}
+                  className={verdict !== null && o === item.definition ? 'vocab-option right' : o === firstTry || (verdict !== null && o === given) ? 'vocab-option wrong' : 'vocab-option'}>
+                  {inFrench ? run.items.find((i) => i.definition === o)?.translation_fr : o}
                 </button>
               ))}
             </div>
@@ -261,7 +277,7 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
             <form onSubmit={(e) => { e.preventDefault(); if (verdict === null) answer(given); else next(); }}>
               {verdict === null && (
                 <>
-                  <input key={index} value={given} onChange={(e) => setGiven(e.target.value)} placeholder="Le mot qui manque" aria-label="Le mot qui manque"
+                  <input key={`${index}-${firstTry === null ? 1 : 2}`} value={given} onChange={(e) => setGiven(e.target.value)} placeholder="Le mot qui manque" aria-label="Le mot qui manque"
                     autoFocus lang={voice.lang} autoCapitalize="off" autoComplete="off" spellCheck={false} />
                   <button className="start" disabled={!given.trim()}>Vérifier</button>
                 </>
@@ -270,10 +286,17 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
           </>
         )}
 
+        {verdict === null && firstTry !== null && (
+          <div className="verdict retry" role="status">
+            <b>Pas encore. Il te reste un essai.</b>
+            {step.type === 'write' && <p>Tu as écrit « {firstTry} ».</p>}
+          </div>
+        )}
+
         {verdict !== null && (
           <>
             <div className={verdict ? 'verdict ok' : 'verdict ko'} role="status">
-              <b>{verdict ? 'Bravo !' : step.type === 'write' ? `Réponse : ${item.answer}` : 'Pas tout à fait.'}</b>
+              <b>{verdict ? (firstTry === null ? 'Bravo !' : 'Bravo, trouvé au 2e essai !') : step.type === 'write' ? `Réponse : ${item.answer}` : 'Pas tout à fait.'}</b>
               {!verdict && step.type === 'write' && <p>Tu as écrit « {given} ».</p>}
               <p><b lang={voice.lang}>{item.term}</b>{native === 'fr' ? ` : ${item.translation_fr}` : ''} <Listen key={`${index}-full`} voice={voice} text={full} /></p>
             </div>
@@ -300,7 +323,7 @@ function Listen({ voice, text }: { voice: VoiceParams; text: string }) {
   return (
     <button type="button" className="listen" disabled={state === 'loading'} onClick={() => void play()}
       aria-label={`Écouter : ${text}`} title={state === 'error' ? 'La voix est indisponible pour le moment' : 'Écouter'}>
-      {state === 'loading' ? '…' : state === 'error' ? '🔇' : '🔊'}
+      {state === 'loading' ? '…' : <Icon name={state === 'error' ? 'mute' : 'sound'} />}
     </button>
   );
 }

@@ -1,13 +1,16 @@
 // Administration → « Supervision » : tous les élèves d'un coup d'œil, puis le dossier de chacun.
 import { useEffect, useState } from 'react';
 import { adminCall } from './adminApi';
+import { AdminNewStudent } from './AdminNewStudent';
 import { AdminStudentFile } from './AdminStudentFile';
 import { duration, endedReason, shortDay, type StudentRow } from './adminFormat';
+import { Icon } from './Icon';
 
 export function AdminStudents({ onOpenSkills }: { onOpenSkills: () => void }) {
   const [students, setStudents] = useState<StudentRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,6 +31,8 @@ export function AdminStudents({ onOpenSkills }: { onOpenSkills: () => void }) {
     );
   }
 
+  if (adding) return <AdminNewStudent onBack={() => setAdding(false)} onCreated={(s) => setStudents((list) => [s, ...(list ?? [])])} />;
+
   const shown = students?.filter((s) => `${s.name ?? ''} ${s.email}`.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
   const blocked = students?.filter((s) => endedReason(s.usage)).length ?? 0;
   return (
@@ -37,6 +42,7 @@ export function AdminStudents({ onOpenSkills }: { onOpenSkills: () => void }) {
       {!students && !error && <p className="card">Chargement…</p>}
       {students && (
         <>
+          <button className="start" onClick={() => setAdding(true)}><Icon name="user" />Ajouter un élève</button>
           <dl className="stats">
             <div><dt>Élèves</dt><dd>{students.length}</dd></div>
             <div><dt>Actifs ces 7 jours</dt><dd>{students.filter((s) => s.week_seconds > 0).length}</dd></div>
