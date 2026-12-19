@@ -198,7 +198,8 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
 
   // Nouvel élève : le menu est visible, mais tout mène à l'entretien tant qu'il n'est pas fait.
   // Ceux qui ont déjà suivi des cours ne sont pas bloqués.
-  const locked = loaded && levels?.length === 0 && usedTeachers.length === 0;
+  // Le créole n'a pas d'entretien : avoir choisi son prof suffit.
+  const locked = loaded && levels?.length === 0 && usedTeachers.length === 0 && !courses.some((c) => !canInterview(c.lang));
   const openInterview = () => setInInterview(true);
   if (inInterview) {
     return (
@@ -221,6 +222,10 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
           setInInterview(false);
           if (picked) setInSession(true);
           else setChoosing('change'); // il reste à choisir son prof
+        }}
+        onNoInterview={() => {
+          setInInterview(false);
+          setChoosing('change');
         }}
         onClose={() => {
           setInInterview(false);
@@ -351,12 +356,12 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     return (
       <main className="setup">
         <header className="account">
-          {picked ? <button className="ghost" onClick={() => setChoosing(false)}>← Retour</button> : <b className="brand-name">MyTeacher</b>}
+          {picked || locked ? <button className="ghost" onClick={() => setChoosing(false)}>← Retour</button> : <b className="brand-name">MyTeacher</b>}
           {!picked && account}
         </header>
         <h1>{!picked ? 'Choisis ton prof' : choosing === 'add' ? 'Ajouter un 2e prof' : 'Changer de prof'}</h1>
         <p className="lead">
-          {!picked ? 'Tu choisiras ensuite la langue qu’il t’enseigne.'
+          {!picked ? `Tous nos profs enseignent ta langue : ${langLabel.toLowerCase()}.`
             : choosing === 'add' ? 'Il t’enseignera une autre langue. Tu peux avoir 2 profs au maximum.'
               : `Ton nouveau prof continue dans la même langue : ${langLabel.toLowerCase()}.`}
         </p>

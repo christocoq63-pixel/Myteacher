@@ -1,5 +1,5 @@
 // Dossier d'un élève (administrateur) : temps de travail, mémoire des profs, skills, travaux, prolongation.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { adminCall } from './adminApi';
 import { duration, endedReason, langLabel, shortDay, type StudentRow } from './adminFormat';
 import type { Usage } from './auth';
@@ -61,11 +61,12 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onChange }: {
   const [error, setError] = useState<string | null>(null);
   const userId = student.user_id;
 
-  useEffect(() => {
+  const load = useCallback(() => {
     adminCall<Detail>('students', { action: 'detail', user_id: userId })
       .then(setDetail)
       .catch((e: Error) => setError(e.message));
   }, [userId]);
+  useEffect(load, [load]);
 
   const forget = async (teacher: string) => {
     if (!window.confirm(`Effacer pour toujours ce que ${teacherById(teacher).name} sait de ${student.email} ?`)) return;
@@ -276,7 +277,64 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onChange }: {
           </section>
         </>
       )}
+      <ResetAccount student={student} onReset={(usage) => {
+        if (student.me) return window.location.reload(); // l'appli ouverte a encore les anciens réglages
+        onChange({ usage, week_seconds: 0, month_seconds: 0, last_active: null });
+        setDetail(null);
+        load();
+      }} />
     </div>
+  );
+}
+
+/** Remise à zéro du compte : définitive, donc confirmée en tapant un mot. */
+function ResetAccount({ student, onReset }: { student: StudentRow; onReset: (usage: Usage | null) => void }) {
+  const [open, setOpen] = useState(false);
+  const [word, setWord] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const who = student.name ?? student.email;
+  const close = () => { setOpen(false); setWord(''); };
+
+  const reset = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const { usage } = await adminCall<{ usage: Usage | null }>('students', { action: 'reset', user_id: student.user_id });
+      close();
+      setNote({ ok: true, text: '✓ Compte remis à zéro' });
+      onReset(usage);
+    } catch (e) {
+      setNote({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card memory-card">
+      <h2>Remettre le compte à zéro</h2>
+      {!open ? (
+        <>
+          <p className="muted">{student.me ? 'Tu repartiras' : `${who} repartira`} comme au premier jour, avec l’entretien de niveau à faire.</p>
+          <button className="danger" onClick={() => { setNote(null); setOpen(true); }}>Remettre à zéro…</button>
+        </>
+      ) : (
+        <form className="reset-form" onSubmit={(e) => { e.preventDefault(); void reset(); }}>
+          <p><b>Effacé pour toujours :</b> niveau, prof et langues choisis, réglages, cours et leurs coûts, mémoire des profs, planning, exercices, lectures, vocabulaire et lexique.</p>
+          <p><b>Gardé :</b> l’adresse e-mail, le mot de passe, la fiche, le statut administrateur et l’option 2e prof.</p>
+          <p><b>Temps de cours :</b> {student.usage?.plan === 'monthly' ? 'l’abonnement garde ses dates, et les minutes déjà utilisées sont rendues.' : 'un nouvel essai gratuit de 60 minutes sur 7 jours commence.'}</p>
+          <label>Tape EFFACER pour confirmer
+            <input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus />
+          </label>
+          <div className="reset-actions">
+            <button type="button" className="chip" disabled={busy} onClick={close}>Annuler</button>
+            <button className="danger" disabled={busy || word.trim().toUpperCase() !== 'EFFACER'}>{busy ? 'Un instant…' : 'Tout effacer'}</button>
+          </div>
+        </form>
+      )}
+      {note && <p role="status" className={note.ok ? 'student-ok' : 'student-ended'}>{note.text}</p>}
+    </section>
   );
 }
 

@@ -4,6 +4,7 @@
 //   POST /api/admin/skills  { action: 'list' | 'create' | 'update' | 'delete', ... }
 //   POST /api/admin/students { action: 'list' } | { action: 'detail', user_id } | { action: 'extend', user_id, days, minutes }
 //                             | { action: 'create', email, password, first_name, last_name } | { action: 'release', user_id, lang }
+//                             | { action: 'reset', user_id }
 //   POST /api/admin/settings { action: 'get' } | { action: 'set', llm }
 //   POST /api/admin/memory  { action: 'delete', user_id, teacher }
 //
@@ -289,6 +290,48 @@ async function setAdmin(cfg: AccessEnv, me: string, userId: string, on: unknown)
   return { status: 200, body: { admin: on } };
 }
 
+/** Tout ce que l'élève a fait. Le planning d'abord : il recrée des rendez-vous. Les cours à la fin : sans eux ni niveau, l'entretien est redemandé. */
+const HISTORY = [
+  'study_plans', 'appointments', 'teacher_memory', 'user_errors', 'exercise_sessions', 'reading_history', 'study_time',
+  'lexicon', 'vocab_progress', 'vocab_results', 'level_assessments', 'lesson_sessions',
+];
+const TRIAL_DAYS = 7; // comme à l'inscription (001_comptes.sql)
+const TRIAL_MINUTES = 60;
+
+/**
+ * Remet un compte à zéro, comme au premier jour. Gardés : connexion, fiche, statut administrateur, option 2e prof, abonnement.
+ * Chaque étape peut être refaite sans risque : après un échec, il suffit de recommencer.
+ */
+async function resetStudent(cfg: AccessEnv, me: string, userId: string): Promise<AdminResult> {
+  const failed = (step: string, status: number): AdminResult => {
+    console.error('remise à zéro', step, status);
+    return { status: 502, body: { error: 'La remise à zéro n’est pas terminée. Recommence dans un instant.' } };
+  };
+  const found = await rest(cfg, `entitlements?user_id=eq.${userId}&select=plan`);
+  if (!found.ok) return failed('entitlements', found.status);
+  const plan = ((await found.json()) as { plan: string }[])[0]?.plan;
+  if (!plan) return { status: 404, body: { error: 'Élève introuvable.' } };
+
+  const quiet = { Prefer: 'return=minimal' };
+  for (const table of HISTORY) {
+    const res = await rest(cfg, `${table}?user_id=eq.${userId}`, { method: 'DELETE', headers: quiet });
+    if (!res.ok) return failed(table, res.status);
+  }
+  const profile = await rest(cfg, `profiles?id=eq.${userId}`, { method: 'PATCH', headers: quiet, body: JSON.stringify({ settings: {} }) });
+  if (!profile.ok) return failed('profiles', profile.status);
+  if (plan === 'trial') {
+    const now = Date.now();
+    const trial = {
+      status: 'active', minutes_quota: TRIAL_MINUTES, period_start: new Date(now).toISOString(),
+      period_end: new Date(now + TRIAL_DAYS * 86_400_000).toISOString(), updated_at: new Date(now).toISOString(),
+    };
+    const res = await rest(cfg, `entitlements?user_id=eq.${userId}`, { method: 'PATCH', headers: quiet, body: JSON.stringify(trial) });
+    if (!res.ok) return failed('essai', res.status);
+  }
+  console.info('remise à zéro', userId, 'par', me);
+  return { status: 200, body: { usage: await fetchUsage(cfg, userId).catch(() => null) } };
+}
+
 const intIn = (v: unknown, max: number): number | null =>
   typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
 
@@ -344,6 +387,10 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
   if (body.action === 'release') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
     return releaseLanguage(cfg, body.user_id, body.lang);
+  }
+  if (body.action === 'reset') {
+    if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
+    return resetStudent(cfg, me, body.user_id);
   }
   if (body.action === 'admin') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };

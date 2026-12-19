@@ -602,3 +602,13 @@ button.secondary { min-height: 48px; border: 0; background: var(--tile); color: 
 .home-face .hero.no-teacher { min-height: 0; gap: 22px; }
 .no-teacher .hero-teacher { width: auto; }
 .plate.no-teacher { height: auto; gap: 24px; }
+.student-file button.danger { min-height: 44px; padding: 8px 18px; font: inherit; font-weight: 600; cursor: pointer; }
+.student-file button.danger:disabled { opacity: 0.5; cursor: default; }
+.reset-form label { display: grid; gap: 6px; font-weight: 600; max-width: 320px; }
+.reset-form input { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-s); background: #fff; color: var(--ink); }
+.reset-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.student-file .reset-form p { margin: 0 0 12px; }
+.lang-choice { display: grid; gap: 8px; margin-top: 18px; }
+.lang-choice button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 18px; border: 0; border-radius: var(--r-s); background: var(--tile); color: var(--ink); font: inherit; font-weight: 600; font-size: 1.06rem; text-align: left; cursor: pointer; }
+.lang-choice small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+.chosen-lang { margin: 14px 0; }

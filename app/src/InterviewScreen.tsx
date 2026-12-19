@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatedPortrait } from './AnimatedPortrait';
 import { authHeaders } from './auth';
 import { teacherById } from './catalog';
+import { Icon } from './Icon';
 import { OPTIONS, type Choice } from './choices';
 import { type PlanView, rhythm, timezone, whenLabel } from './studyPlan';
 import { type Assessment, canInterview, INTERVIEW_MINUTES, LEVEL_LABELS } from './levels';
@@ -26,11 +27,14 @@ type Props = {
   /** Planning fixé avec le prof, après l'entretien. */
   onPlan: (v: PlanView) => void;
   onLesson: () => void;
+  /** Langue sans entretien possible (créole) : l'élève choisit tout de suite son prof. */
+  onNoInterview: () => void;
   onClose: () => void;
 };
 
-export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, onResult, onPlan, onLesson, onClose }: Props) {
-  const [step, setStep] = useState<'intro' | 'live'>('intro');
+export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, onResult, onPlan, onLesson, onNoInterview, onClose }: Props) {
+  // Sans prof, donc sans langue : on demande d'abord ce que l'élève veut apprendre.
+  const [step, setStep] = useState<'lang' | 'intro' | 'live'>(hasTeacher ? 'intro' : 'lang');
   const [result, setResult] = useState<Assessment | null>(null);
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -87,19 +91,44 @@ export function InterviewScreen({ choice, first, hasTeacher, langs, onChange, on
     );
   }
 
+  if (step === 'lang') {
+    return (
+      <main className="setup interview">
+        <header className="account"><button className="ghost" onClick={onClose}>← Retour</button></header>
+        <h1>Quelle langue veux-tu apprendre ?</h1>
+        <p className="lead">Ton entretien de {INTERVIEW_MINUTES} minutes se fera dans cette langue.</p>
+        <div className="lang-choice">
+          {OPTIONS.lang.options.map((o) => (
+            <button key={o.value} type="button" onClick={() => {
+              setProblem(null);
+              onChange({ lang: o.value });
+              if (canInterview(o.value)) setStep('intro');
+              else onNoInterview();
+            }}>
+              <span>{o.label}{!canInterview(o.value) && <small>sans entretien, tu choisis directement ton prof</small>}</span>
+              <Icon name="arrow" size={20} />
+            </button>
+          ))}
+        </div>
+      </main>
+    );
+  }
+
   return (
     <main className="setup interview">
-      <header className="account"><button className="ghost" onClick={onClose}>← Retour</button></header>
+      <header className="account"><button className="ghost" onClick={hasTeacher ? onClose : () => setStep('lang')}>← Retour</button></header>
       <h1>{first ? 'Faisons connaissance' : 'Mon entretien de niveau'}</h1>
       <p className="lead">Parle {INTERVIEW_MINUTES} minutes avec {hasTeacher ? teacher : 'un prof'}. On saura ensuite à quel niveau commencer tes cours{first && ', et tout le menu s’ouvrira'}.{!hasTeacher && ' Tu choisiras ton prof juste après.'}</p>
       {problem && <p className="card warn" role="alert">{problem}</p>}
-      <label className="field">
+      {!hasTeacher ? (
+        <p className="chosen-lang">Tu veux apprendre : <b>{langLabel}</b> <button className="link" onClick={() => setStep('lang')}>Changer</button></p>
+      ) : <label className="field">
         <span>Je veux apprendre</span>
         <select value={choice.lang} onChange={(e) => onChange({ lang: e.target.value })}>
           {OPTIONS.lang.options.filter((o) => canInterview(o.value) && (!langs.length || langs.includes(o.value))).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
           {!canInterview(choice.lang) && <option value={choice.lang} disabled>{langLabel}</option>}
         </select>
-      </label>
+      </label>}
       <label className="field">
         <span>Ma langue</span>
         <select value={choice.native} onChange={(e) => onChange({ native: e.target.value })}>
