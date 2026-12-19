@@ -5,6 +5,7 @@
 //   POST /api/admin/students { action: 'list' } | { action: 'detail', user_id } | { action: 'extend', user_id, days, minutes }
 //                             | { action: 'create', email, password, first_name, last_name } | { action: 'release', user_id, lang }
 //                             | { action: 'reset', user_id } | { action: 'password', user_id, password }
+//                             | { action: 'email', user_id, email } | { action: 'delete', user_id }
 //   POST /api/admin/settings { action: 'get' } | { action: 'set', llm }
 //   POST /api/admin/memory  { action: 'delete', user_id, teacher }
 //
@@ -234,6 +235,21 @@ async function createStudent(cfg: AccessEnv, body: Record<string, unknown>): Pro
   return { status: 200, body: { student: { user_id: data.id, email, name: `${first} ${last}`.trim(), usage, week_seconds: 0, month_seconds: 0, last_active: null } } };
 }
 
+/** Essaie vraiment la connexion, puis ferme la session ouverte. null = essai impossible (réseau, trop d'essais). */
+async function canSignIn(cfg: AccessEnv, email: string, password: string): Promise<boolean | null> {
+  try {
+    const res = await fetch(`${cfg.supabaseUrl}/auth/v1/token?grant_type=password`, {
+      method: 'POST', headers: { apikey: cfg.anonKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }),
+    });
+    const data = (await res.json()) as { access_token?: string; error_code?: string };
+    if (!data.access_token) return data.error_code === 'invalid_credentials' ? false : null;
+    await fetch(`${cfg.supabaseUrl}/auth/v1/logout?scope=local`, { method: 'POST', headers: { apikey: cfg.anonKey, Authorization: `Bearer ${data.access_token}` } }).catch(() => null);
+    return true;
+  } catch {
+    return null;
+  }
+}
+
 /** Impose un nouveau mot de passe (élève bloqué). Il n'est ni gardé ni écrit dans les journaux. */
 async function forcePassword(cfg: AccessEnv, me: string, userId: string, value: unknown): Promise<AdminResult> {
   const password = typeof value === 'string' ? value : '';
@@ -252,7 +268,50 @@ async function forcePassword(cfg: AccessEnv, me: string, userId: string, value: 
     console.error('mot de passe imposé', res.status, code);
     return { status: 502, body: { error: 'Le mot de passe n’a pas pu être changé. Réessaie dans un instant.' } };
   }
+  const { email } = (await res.json().catch(() => ({}))) as { email?: string };
   console.info('mot de passe imposé', userId, 'par', me);
+  const checked = email ? await canSignIn(cfg, email, password) : null;
+  if (checked === false) {
+    console.error('mot de passe imposé mais refusé à la connexion', userId);
+    return { status: 502, body: { error: 'Le mot de passe a été enregistré, mais la connexion d’essai a été refusée. Recommence avec un autre mot de passe.' } };
+  }
+  return { status: 200, body: { email, checked: checked === true } };
+}
+
+/** Corrige l'adresse de connexion (faute de frappe à la création). Mot de passe et historique gardés. */
+async function changeEmail(cfg: AccessEnv, me: string, userId: string, value: unknown): Promise<AdminResult> {
+  const email = text(value, 200).toLowerCase();
+  if (userId.toLowerCase() === me.toLowerCase()) return { status: 400, body: { error: 'Tu ne peux pas changer ta propre adresse ici : une faute te bloquerait dehors.' } };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { status: 400, body: { error: 'Vérifie l’adresse e-mail.' } };
+  const res = await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${userId}`, {
+    method: 'PUT',
+    headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, email_confirm: true }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { email?: string; error_code?: string };
+  if (!res.ok) {
+    if (res.status === 404) return { status: 404, body: { error: 'Élève introuvable.' } };
+    if (data.error_code === 'email_exists' || data.error_code === 'user_already_exists') return { status: 409, body: { error: 'Un autre compte utilise déjà cette adresse.' } };
+    if (data.error_code === 'validation_failed' || data.error_code === 'email_address_invalid') return { status: 400, body: { error: 'Cette adresse e-mail n’est pas acceptée.' } };
+    console.error('adresse de connexion', res.status, data.error_code);
+    return { status: 502, body: { error: 'L’adresse n’a pas pu être changée. Réessaie dans un instant.' } };
+  }
+  console.info('adresse de connexion changée', userId, 'par', me);
+  return { status: 200, body: { email: data.email ?? email } };
+}
+
+/** Supprime le compte pour toujours. La base efface tout ce qui lui appartient (« on delete cascade » sur chaque table). */
+async function deleteStudent(cfg: AccessEnv, me: string, userId: string): Promise<AdminResult> {
+  if (userId.toLowerCase() === me.toLowerCase()) return { status: 400, body: { error: 'Tu ne peux pas supprimer ton propre compte.' } };
+  const res = await fetch(`${cfg.supabaseUrl}/auth/v1/admin/users/${userId}`, {
+    method: 'DELETE', headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}` },
+  });
+  // 404 : déjà supprimé (double clic, autre onglet).
+  if (!res.ok && res.status !== 404) {
+    console.error('suppression de compte', res.status);
+    return { status: 502, body: { error: 'Le compte n’a pas pu être supprimé. Réessaie dans un instant.' } };
+  }
+  console.info('compte supprimé', userId, 'par', me);
   return { status: 200, body: { ok: true } };
 }
 
@@ -417,6 +476,10 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
   if (body.action === 'password') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
     return forcePassword(cfg, me, body.user_id, body.password);
+  }
+  if (body.action === 'email' || body.action === 'delete') {
+    if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };
+    return body.action === 'email' ? changeEmail(cfg, me, body.user_id, body.email) : deleteStudent(cfg, me, body.user_id);
   }
   if (body.action === 'admin') {
     if (typeof body.user_id !== 'string' || !UUID.test(body.user_id)) return { status: 400, body: { error: 'Élève inconnu.' } };

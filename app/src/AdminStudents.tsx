@@ -26,6 +26,10 @@ export function AdminStudents({ onOpenSkills }: { onOpenSkills: () => void }) {
         student={open}
         onBack={() => setOpenId(null)}
         onOpenSkills={onOpenSkills}
+        onDeleted={() => {
+          setStudents((list) => list?.filter((x) => x.user_id !== open.user_id) ?? null);
+          setOpenId(null);
+        }}
         onChange={(changes) => setStudents((list) => list?.map((x) => (x.user_id === open.user_id ? { ...x, ...changes } : x)) ?? null)}
       />
     );

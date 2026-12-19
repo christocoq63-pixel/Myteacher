@@ -619,3 +619,4 @@ button.secondary { min-height: 48px; border: 0; background: var(--tile); color: 
 .lang-choice button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 10px 18px; border: 0; border-radius: var(--r-s); background: var(--tile); color: var(--ink); font: inherit; font-weight: 600; font-size: 1.06rem; text-align: left; cursor: pointer; }
 .lang-choice small { display: block; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
 .chosen-lang { margin: 14px 0; }
+.login-email { overflow-wrap: anywhere; }

@@ -52,7 +52,8 @@ function byDay(d: Detail): DayWork[] {
   return days;
 }
 
-export function AdminStudentFile({ student, onBack, onOpenSkills, onChange }: {
+export function AdminStudentFile({ student, onBack, onOpenSkills, onChange, onDeleted }: {
+  onDeleted: () => void;
   student: StudentRow;
   onBack: () => void;
   onOpenSkills: () => void;
@@ -278,32 +279,122 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onChange }: {
           </section>
         </>
       )}
-      {!student.me && <ForcePassword key={student.user_id} student={student} />}
+      {!student.me && <LoginEmail student={student} onChange={onChange} />}
+      {!student.me && <ForcePassword student={student} />}
       <ResetAccount student={student} onReset={(usage) => {
         if (student.me) return window.location.reload(); // l'appli ouverte a encore les anciens réglages
         onChange({ usage, week_seconds: 0, month_seconds: 0, last_active: null });
         setDetail(null);
         load();
       }} />
+      {!student.me && <DeleteAccount student={student} onDeleted={onDeleted} />}
     </div>
+  );
+}
+
+/** Adresse de connexion : à corriger quand elle a été mal tapée à la création. */
+function LoginEmail({ student, onChange }: { student: StudentRow; onChange: (changes: Partial<StudentRow>) => void }) {
+  const [email, setEmail] = useState<string | null>(null); // null = formulaire fermé
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const change = async () => {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await adminCall<{ email: string }>('students', { action: 'email', user_id: student.user_id, email });
+      onChange(r);
+      setEmail(null);
+      setNote({ ok: true, text: '✓ Adresse changée. Le mot de passe reste le même.' });
+    } catch (e) {
+      setNote({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card memory-card">
+      <h2>Adresse de connexion</h2>
+      <p><b className="login-email">{student.email}</b></p>
+      {email === null ? (
+        <button className="secondary" onClick={() => { setNote(null); setEmail(student.email); }}>Changer l’adresse</button>
+      ) : (
+        <form className="reset-form" onSubmit={(e) => { e.preventDefault(); void change(); }}>
+          <label>Nouvelle adresse e-mail
+            <input type="email" name="student-email" required maxLength={200} autoComplete="off" autoCapitalize="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <p className="muted">L’élève se connectera avec cette adresse. Ses cours et son mot de passe sont gardés.</p>
+          <div className="reset-actions">
+            <button type="button" className="chip" disabled={busy} onClick={() => { setEmail(null); setNote(null); }}>Annuler</button>
+            <button className="start" disabled={busy || email.trim().toLowerCase() === student.email.toLowerCase()}>{busy ? 'Un instant…' : 'Enregistrer l’adresse'}</button>
+          </div>
+        </form>
+      )}
+      {note && <p role="status" className={note.ok ? 'student-ok' : 'student-ended'}>{note.text}</p>}
+    </section>
+  );
+}
+
+/** Suppression du compte : définitive, confirmée en tapant un mot. */
+function DeleteAccount({ student, onDeleted }: { student: StudentRow; onDeleted: () => void }) {
+  const [word, setWord] = useState<string | null>(null); // null = formulaire fermé
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const remove = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await adminCall('students', { action: 'delete', user_id: student.user_id });
+      onDeleted();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card memory-card">
+      <h2>Supprimer le compte</h2>
+      {word === null ? (
+        <>
+          <p className="muted">Le compte disparaît avec tout ce qu’il contient. Pour seulement repartir du début, remets-le plutôt à zéro.</p>
+          <button className="danger" onClick={() => setWord('')}>Supprimer définitivement…</button>
+        </>
+      ) : (
+        <form className="reset-form" onSubmit={(e) => { e.preventDefault(); void remove(); }}>
+          <p>Le compte <b className="login-email">{student.email}</b>{student.name ? ` (${student.name})` : ''} sera <b>supprimé pour toujours</b> : connexion, fiche, abonnement ou essai, cours, mémoire des profs, planning et exercices. Impossible de revenir en arrière.</p>
+          <label>Tape SUPPRIMER pour confirmer
+            <input name="delete-word" value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" autoCapitalize="characters" spellCheck={false} autoFocus />
+          </label>
+          {error && <p role="alert" className="student-ended">{error}</p>}
+          <div className="reset-actions">
+            <button type="button" className="chip" disabled={busy} onClick={() => { setWord(null); setError(null); }}>Annuler</button>
+            <button className="danger" disabled={busy || word.trim().toUpperCase() !== 'SUPPRIMER'}>{busy ? 'Un instant…' : 'Supprimer le compte'}</button>
+          </div>
+        </form>
+      )}
+    </section>
   );
 }
 
 /** Nouveau mot de passe choisi par l'administrateur, pour un élève qui n'arrive plus à se connecter. */
 function ForcePassword({ student }: { student: StudentRow }) {
   const [password, setPassword] = useState<string | null>(null); // null = formulaire fermé
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<{ email?: string; checked?: boolean } | null>(null);
+  const [changedAt, setChangedAt] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const who = student.name ?? student.email;
-  const close = () => { setPassword(null); setDone(false); setError(null); };
+  const close = () => { setPassword(null); setDone(null); setError(null); };
 
   const force = async () => {
     setBusy(true);
     setError(null);
     try {
-      await adminCall('students', { action: 'password', user_id: student.user_id, password });
-      setDone(true);
+      setDone(await adminCall<{ email?: string; checked?: boolean }>('students', { action: 'password', user_id: student.user_id, password }));
+      setChangedAt(new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -317,19 +408,20 @@ function ForcePassword({ student }: { student: StudentRow }) {
       {password === null ? (
         <>
           <p className="muted">Si {who} n’arrive plus à se connecter, choisis un nouveau mot de passe à sa place.</p>
+          {changedAt && <p className="student-ok">✓ Changé à {changedAt}. Le mot de passe envoyé à ce moment-là est le bon.</p>}
           <button className="secondary" onClick={() => setPassword(newPassword())}>Forcer un mot de passe</button>
         </>
       ) : done ? (
         <>
-          <p role="status" className="student-ok">✓ Mot de passe changé. Envoie-le maintenant : il ne sera plus affiché ensuite.</p>
+          <p role="status" className="student-ok">✓ Mot de passe changé{done.checked ? ' et connexion vérifiée' : ''}. Envoie-le maintenant : il ne sera plus affiché ensuite.</p>
           <AdminSend email={student.email} subject="Ton nouveau mot de passe MyTeacher"
-            message={`Bonjour,\n\nVoici ton nouveau mot de passe MyTeacher.\n${window.location.origin}\n\nE-mail : ${student.email}\nMot de passe : ${password}\n\nTu pourras le changer dans « Mon compte ».`} />
+            message={`Bonjour,\n\nVoici ton nouveau mot de passe MyTeacher.\n${window.location.origin}\n\nE-mail : ${done.email ?? student.email}\nMot de passe : ${password}\n\nTu pourras le changer dans « Mon compte ».`} />
           <button className="link" onClick={close}>Fermer</button>
         </>
       ) : (
         <form className="reset-form" onSubmit={(e) => { e.preventDefault(); void force(); }}>
-          <p>L’ancien mot de passe de {who} ne marchera plus.</p>
-          <label>Nouveau mot de passe
+          <p><b>Ce mot de passe n’est pas encore actif.</b> Touche « Activer ce mot de passe » pour qu’il remplace l’ancien mot de passe de {who}.</p>
+          <label>Mot de passe proposé
             <input name="forced-password" required minLength={MIN_PASSWORD} maxLength={72} autoComplete="off" autoCapitalize="off" spellCheck={false}
               value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
@@ -337,7 +429,7 @@ function ForcePassword({ student }: { student: StudentRow }) {
           {error && <p role="alert" className="student-ended">{error}</p>}
           <div className="reset-actions">
             <button type="button" className="chip" disabled={busy} onClick={close}>Annuler</button>
-            <button className="danger" disabled={busy}>{busy ? 'Un instant…' : 'Changer le mot de passe'}</button>
+            <button className="start" disabled={busy}>{busy ? 'Un instant…' : 'Activer ce mot de passe'}</button>
           </div>
         </form>
       )}

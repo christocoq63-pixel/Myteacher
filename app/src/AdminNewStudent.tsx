@@ -34,6 +34,7 @@ export function AdminNewStudent({ onBack, onCreated }: { onBack: () => void; onC
       <>
         <button className="ghost" onClick={onBack}>← Tous les élèves</button>
         <h2 className="student-name">Compte créé pour {form.first_name.trim()}</h2>
+        <p className="lead">Vérifie l’adresse : <b className="login-email">{email}</b>. Si elle est fausse, corrige-la dans son dossier.</p>
         <p className="lead">Envoie-lui maintenant le lien et son mot de passe. Après cette page, le mot de passe ne sera plus affiché.</p>
         <AdminSend email={email} subject="Ton compte MyTeacher" message={message} />
       </>

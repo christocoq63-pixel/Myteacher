@@ -46,7 +46,9 @@ const client = () => {
 };
 
 export async function signIn(email: string, password: string): Promise<void> {
-  const { error } = await client().auth.signInWithPassword({ email, password });
+  let { error } = await client().auth.signInWithPassword({ email, password });
+  // Mot de passe collé avec un espace autour.
+  if (error?.code === 'invalid_credentials' && password.trim() !== password) ({ error } = await client().auth.signInWithPassword({ email, password: password.trim() }));
   if (error) throw error;
 }
 
