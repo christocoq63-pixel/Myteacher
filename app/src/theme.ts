@@ -35,11 +35,12 @@ export const LOOKS: { id: LookId; label: string; hint: string; colors: Color[] }
 ];
 
 export const LOOK = 'look';
+const DEFAULT_LOOK: LookId = 'parcours'; // tant que l'élève n'a pas choisi
 export const colorKey = (look: string) => `theme:${look}`;
 
 /** Look et couleur choisis, d'après les réglages de l'élève. */
 export function readTheme(extras: Record<string, string>) {
-  const look = LOOKS.find((l) => l.id === extras[LOOK]) ?? LOOKS[0];
+  const look = LOOKS.find((l) => l.id === (extras[LOOK] ?? DEFAULT_LOOK)) ?? LOOKS.find((l) => l.id === DEFAULT_LOOK)!;
   return { look, color: look.colors.find((c) => c.id === extras[colorKey(look.id)]) ?? look.colors[0] };
 }
 
