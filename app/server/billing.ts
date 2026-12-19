@@ -71,6 +71,24 @@ async function ensureCustomer(cfg: AccessEnv, stripe: Stripe, userId: string): P
   return (await customerOf(cfg, userId)) ?? customer.id;
 }
 
+/** Nom, adresse, société et TVA de la fiche sur les factures. Un échec n'empêche pas de payer. */
+async function syncCustomer(cfg: AccessEnv, stripe: Stripe, userId: string, customer: string): Promise<void> {
+  try {
+    type Details = { first_name: string; last_name: string; address: string; postal_code: string; city: string; country: string; phone: string; company: string; vat_number: string };
+    const [d] = await rows<Details>(await rest(cfg, `student_details?user_id=eq.${userId}&select=first_name,last_name,address,postal_code,city,country,phone,company,vat_number`), 'student_details');
+    if (!d) return;
+    await stripe.customers.update(customer, {
+      name: d.company || `${d.first_name} ${d.last_name}`, phone: d.phone,
+      address: { line1: d.address, postal_code: d.postal_code, city: d.city, country: d.country },
+    });
+    const { data } = await stripe.customers.listTaxIds(customer, { limit: 20 });
+    if (d.vat_number && !data.some((x) => x.value === d.vat_number)) await stripe.customers.createTaxId(customer, { type: 'eu_vat', value: d.vat_number });
+    for (const old of data) if (old.type === 'eu_vat' && old.value !== d.vat_number) await stripe.customers.deleteTaxId(customer, old.id);
+  } catch (e) {
+    console.error('fiche non recopiée chez Stripe', (e as Error).message);
+  }
+}
+
 const LIVE = ['active', 'trialing', 'past_due'];
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 
@@ -156,6 +174,7 @@ export async function billingAction(
     const customer = await customerOf(cfg, userId);
     if (!customer) return { status: 404, body: { error: 'Aucun abonnement sur ce compte.' } };
     if (action === 'sync') return { status: 200, body: { subscription: view(await sync(cfg, stripe, userId, customer)) } };
+    await syncCustomer(cfg, stripe, userId, customer);
     const { url } = await stripe.billingPortal.sessions.create({ customer, return_url: `${env.appUrl}/?abonnement=retour`, locale: uiOf(body.ui) });
     return { status: 200, body: { url } };
   }
@@ -170,6 +189,7 @@ export async function billingAction(
     await sync(cfg, stripe, userId, customer);
     return { status: 409, body: { error: 'Tu as déjà un abonnement.' } };
   }
+  await syncCustomer(cfg, stripe, userId, customer);
   const proof = { user_id: userId, cgv_version: legal.version, cgv_accepted_at: new Date().toISOString() };
   const session = await stripe.checkout.sessions.create({
     mode: 'subscription', customer, locale: uiOf(body.ui), client_reference_id: userId,

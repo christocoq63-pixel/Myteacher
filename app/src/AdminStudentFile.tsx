@@ -163,6 +163,7 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onChange, onDe
             <p><a href={`mailto:${student.email}`}>{student.email}</a></p>
             {detail.details ? (
               <>
+                {detail.details.company && <p><b>{detail.details.company}</b>{detail.details.vat_number && <><br />TVA {detail.details.vat_number}</>}</p>}
                 <p><a href={`tel:${detail.details.phone.replace(/[^+\d]/g, '')}`}>{detail.details.phone}</a></p>
                 <p>{detail.details.address}<br />{detail.details.postal_code} {detail.details.city}<br />{countryName(detail.details.country)}</p>
               </>

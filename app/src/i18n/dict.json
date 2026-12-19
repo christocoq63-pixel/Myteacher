@@ -642,5 +642,8 @@
   "Accepte les conditions de vente pour continuer.": ["Accept the terms of sale to continue.", "Acepta las condiciones de venta para continuar.", "Aceite as condições de venda para continuar.", "Akzeptiere die Verkaufsbedingungen, um fortzufahren."],
   "Choisis une formule.": ["Choose a plan.", "Elige un plan.", "Escolha um plano.", "Wähle ein Abo."],
   "Tu as déjà un abonnement.": ["You already have a subscription.", "Ya tienes una suscripción.", "Você já tem uma assinatura.", "Du hast bereits ein Abo."],
-  "Paiement indisponible pour le moment, réessaie dans un instant.": ["Payment is unavailable right now, try again in a moment.", "El pago no está disponible por ahora, inténtalo de nuevo en un momento.", "Pagamento indisponível no momento, tente de novo em instantes.", "Die Zahlung ist gerade nicht verfügbar, versuch es gleich noch einmal."]
+  "Paiement indisponible pour le moment, réessaie dans un instant.": ["Payment is unavailable right now, try again in a moment.", "El pago no está disponible por ahora, inténtalo de nuevo en un momento.", "Pagamento indisponível no momento, tente de novo em instantes.", "Die Zahlung ist gerade nicht verfügbar, versuch es gleich noch einmal."],
+  "Société (facultatif)": ["Company (optional)", "Empresa (opcional)", "Empresa (opcional)", "Firma (freiwillig)"],
+  "Numéro de TVA intracommunautaire": ["EU VAT number", "Número de IVA intracomunitario", "Número de IVA intracomunitário", "Umsatzsteuer-Identifikationsnummer"],
+  "Vérifie le numéro de TVA, par exemple FR12345678901.": ["Check the VAT number, for example FR12345678901.", "Comprueba el número de IVA, por ejemplo FR12345678901.", "Verifique o número de IVA, por exemplo FR12345678901.", "Prüfe die USt-IdNr., zum Beispiel FR12345678901."]
 }

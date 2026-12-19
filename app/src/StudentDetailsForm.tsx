@@ -1,6 +1,6 @@
 // Formulaire de la fiche élève : à la première connexion, puis dans « Mon compte ».
 import { useState, type FormEvent, type InputHTMLAttributes } from 'react';
-import { countries, EMPTY_DETAILS, needsPostcode, saveDetails, type StudentDetails } from './studentDetails';
+import { countries, EMPTY_DETAILS, needsPostcode, needsVat, saveDetails, validVat, type StudentDetails } from './studentDetails';
 import { t } from './i18n';
 
 type Props = {
@@ -19,9 +19,11 @@ export function StudentDetailsForm({ userId, email, initial, submitLabel, onSave
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    const missing = (Object.keys(EMPTY_DETAILS) as (keyof StudentDetails)[]).some((k) => !d[k].trim() && (k !== 'postal_code' || needsPostcode(d.country)));
+    const missing = (Object.keys(EMPTY_DETAILS) as (keyof StudentDetails)[]).some((k) =>
+      !d[k].trim() && k !== 'company' && (k !== 'postal_code' || needsPostcode(d.country)) && (k !== 'vat_number' || needsVat(d)));
     if (missing) return setError(t('Remplis toutes les cases.'));
     if (!/^\+?\d[\d .()/-]{5,24}$/.test(d.phone.trim())) return setError(t('Vérifie le numéro de téléphone, par exemple +33 6 12 34 56 78.'));
+    if (needsVat(d) && !validVat(d.vat_number)) return setError(t('Vérifie le numéro de TVA, par exemple FR12345678901.'));
     setBusy(true);
     try {
       onSaved(await saveDetails(userId, d));
@@ -58,6 +60,8 @@ export function StudentDetailsForm({ userId, email, initial, submitLabel, onSave
       {field('postal_code', needsPostcode(d.country) ? t('Code postal') : t('Code postal (facultatif)'), { autoComplete: 'postal-code', maxLength: 12, required: needsPostcode(d.country) })}
       {field('city', t('Ville'), { autoComplete: 'address-level2', maxLength: 100 })}
       <div className="wide">{field('phone', t('Téléphone'), { type: 'tel', autoComplete: 'tel', maxLength: 25, placeholder: '+33 6 12 34 56 78' })}</div>
+      <div className="wide">{field('company', t('Société (facultatif)'), { autoComplete: 'organization', maxLength: 120, required: false })}</div>
+      {needsVat(d) && <div className="wide">{field('vat_number', t('Numéro de TVA intracommunautaire'), { maxLength: 20, autoCapitalize: 'characters', spellCheck: false, placeholder: 'FR12345678901' })}</div>}
       {error && <p className="form-error wide" role="alert">{error}</p>}
       <button className="start wide" disabled={busy}>{busy ? t('Un instant…') : submitLabel}</button>
     </form>
