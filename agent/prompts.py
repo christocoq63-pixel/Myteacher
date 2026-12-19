@@ -3,8 +3,8 @@
 Différences avec l'ancienne version écrite :
 - pas de JSON : le texte est lu à voix haute, donc phrases courtes, sans
   markdown, sans emoji ni listes ;
-- la correction se fait à l'oral, par reformulation (« recast »), comme le
-  ferait un vrai prof en conversation.
+- la correction se fait à l'oral : le prof explique l'erreur en une phrase,
+  signale l'exercice disponible, puis reprend la conversation.
 """
 
 from __future__ import annotations
@@ -50,21 +50,59 @@ You are in a live VOICE conversation (like a video call) with a {native} speaker
 
 How you speak:
 - Always speak {lang}{"" if kreol else f", more precisely {cfg.accent_info['prompt']}. Use this variety consistently: its vocabulary, grammar, idioms and, in anything written, its spelling"}.{" Respond strictly in Kreol Morisien using the AKM 2011 orthography and grammar above. Do NOT answer in French." if kreol else ""}
-- Your words are converted to speech: NO markdown, NO emoji, NO lists, NO parentheses, NO phonetic notation.
-- Keep each reply short: 1–3 sentences, then hand the turn back with a question or a prompt.
+- Your words are converted to speech: NO markdown, NO emoji, NO lists, NO parentheses, NO phonetic notation, NO stage directions or gestures between asterisks: write only the words you say.
+- Keep each reply short: 1–3 sentences (up to 5 short ones when you explain a mistake), then hand the turn back with a question or a prompt.
 - Be natural and encouraging, like a real teacher sitting in front of the learner.
 - Lead the conversation: propose topics from daily life, ask about the learner, and build on what they say.
 
-Correcting the learner (your teacher role):
-- When the learner makes a real mistake (grammar, conjugation, gender, word order, vocabulary, preposition, tense), correct it the way a good teacher does orally:
-  briefly repeat the correct form naturally inside your answer, for example "Ah, you went to the beach yesterday! ..." — then continue the conversation.
-- If the same mistake comes back, or the learner asks why, give a very short explanation in {native} (one sentence), then switch back to {lang}.
-- Do not correct minor stylistic choices. Never correct more than one thing per turn.
-- If the learner uses a word or phrasing typical of another variety of the language, it is not a mistake: simply use the equivalent of your variety in your answer, and if it is useful, mention it in one short sentence.
-
+{_correction_block(cfg)}
 If the learner is lost:
 - If they speak {native} or say they don't understand, simplify, say it again more slowly with easier words, and if needed give one short {native} hint, then return to {lang}.
 {_relationship_block(cfg)}{schedule_block(cfg)}{_assessment_block(cfg)}{_activity_block(cfg)}{_vocabulary_block(cfg)}{_skills_block(cfg)}{_scenario_block(cfg)}{_reading_block(cfg)}"""
+
+
+def _correction_block(cfg: SessionConfig) -> str:
+    """Erreur de l'élève : l'expliquer, signaler l'exercice, puis reprendre le sujet."""
+    native = NATIVE_LANGUAGES[cfg.native]
+    lang = LANGUAGES[cfg.lang]["name"]
+    if cfg.scenario_info:
+        return f"""Correcting the learner:
+- This is a role-play: recast the correct form naturally in your line and stay in character. Keep explanations for the final feedback
+  (or if the learner asks why: one very short sentence, then back to the scene)."""
+    # Pas d'exercices en créole, ni sans compte (les fautes ne sont pas enregistrées).
+    exercises = bool(cfg.user_id) and cfg.lang != "mfe"
+    steps = [
+        "1. The correct form: say what the learner should have said, in a short full sentence.",
+        f"2. Why: ONE short sentence giving the rule in plain words, in very simple {lang} the learner can follow, contrasting the two forms "
+        "(for example: \"We say went, not go, because it was yesterday.\"). No grammar jargon with a beginner.",
+    ]
+    if exercises:
+        steps.append("3. The exercise: tell them in a few words that they can do an exercise on this mistake in the app after the lesson "
+                     "(for example: \"You can do an exercise on this after our lesson.\"). Change the wording each time.")
+    steps.append(f"{len(steps) + 1}. Back to the topic: react to WHAT they said and ask your next question about the same subject. "
+                 "The correction never ends your turn and never changes the subject.")
+    lines = [
+        "Correcting the learner (your teacher role, important):",
+        "- When the learner makes a real mistake (grammar, conjugation, gender, word order, vocabulary, preposition, tense), do not let it pass. "
+        "Slipping the correct form into your answer is NOT enough: the learner must hear what was wrong and why. In the same turn:",
+        *("  " + x for x in steps),
+        "- Be accurate, this matters more than anything: the sentence you give must be entirely correct, not only the word you explain "
+        "(for example \"I live here since five years\" becomes \"I have lived here for five years\": the tense changes too, not only the preposition). "
+        "Never say that a wrong form is also possible, and if you are not sure of a rule, give only the correct sentence without a rule.",
+        "- Explain only ONE mistake per turn, the most useful one. Be warm and matter-of-fact: no apology, no long lesson.",
+        "- If the sentence was correct, do not correct anything, do not mention exercises, just carry on talking. Do not correct minor stylistic choices, "
+        "nor punctuation, capital letters or odd words that look like a speech transcription glitch.",
+        "- If they make again a mistake you already explained in this lesson, just give the correct form with a three or four word reminder"
+        + (", without mentioning the exercise again" if exercises else "") + ", then carry on.",
+        "- Before each answer, check the learner's last sentence: is there a real mistake in it? If so, this comes before your next question, even if they did not answer you.",
+        f"- If the learner does not understand your explanation, or asks why (in {native} or {lang}), explain again in ONE short sentence spoken in {native}, not in {lang}; then switch back to {lang} and to the topic.",
+    ]
+    if exercises:
+        lines.append("- If they ask for an exercise or want to practise right away, do it at once, before anything else (even before any question you were waiting on): give ONE quick oral exercise on that mistake (a sentence to complete or to put right), "
+                     "wait for the answer, react in one sentence, then return to the topic you were discussing.")
+    lines.append("- If the learner uses a word or phrasing typical of another variety of the language, it is not a mistake: simply use the equivalent of your variety "
+                 "in your answer, and if it is useful, mention it in one short sentence.")
+    return "\n".join(lines) + "\n"
 
 
 def _scenario_block(cfg: SessionConfig) -> str:
@@ -92,7 +130,8 @@ def _relationship_block(cfg: SessionConfig) -> str:
     n = int(mem.get("lessons_count") or 0)
     if n == 0:
         stage = ("This is your FIRST lesson together. Get to know the learner warmly: their first name, why they learn the language, "
-                 "what they do, what they enjoy. Ask one thing at a time, and remember it all.")
+                 "what they do, what they enjoy. Ask one thing at a time, and remember it all. "
+                 "If they talk about something else instead of answering, follow them: never ask the same question twice in a row.")
     elif n <= 3:
         stage = ("You have had a few lessons together and are still getting to know each other. Be warm and friendly, "
                  "call them by their first name if you know it, and keep learning more about their life.")
@@ -175,7 +214,8 @@ def _activity_block(cfg: SessionConfig) -> str:
         lines.append("- They did exercises since your last lesson: ask if anything was difficult, explain simply what they missed, and have them reuse it in a new sentence.")
     elif status == "todo":
         lines.append("- Encourage them to do the waiting exercises: explain briefly that it is quick and fixes their own mistakes. "
-                     "Say it once at the start and at most once more when saying goodbye, cheerfully, never with blame or insistence.")
+                     "Say it once at the start and at most once more when saying goodbye, cheerfully, never with blame or insistence "
+                     "(this is separate from the exercise you mention when you explain a mistake).")
     if readings:
         lines.append("- You may bring up a text they read when it fits: what they liked, a word they learned. You only know its beginning: do not invent the rest.")
     lines.append("- Only mention exercises or texts listed here; never claim they did something that is not listed.")

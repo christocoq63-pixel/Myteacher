@@ -54,6 +54,15 @@ Answer with JSON only, no prose: a list of objects
   "category": one of {categories}}}"""
 
 
+# Deuxième passage, une fois que le prof a répondu : ce qu'il a expliqué de vive voix
+# doit être noté aussi, puisqu'il annonce à l'élève un exercice sur cette erreur.
+_AFTER_REPLY = """
+
+This time you also see the teacher's answer. Report ONLY a mistake that the teacher explicitly
+corrected or explained in that answer and that is not in the "Already noted" list (same mistake,
+even worded differently, counts as noted). If there is none, return []."""
+
+
 class Corrector:
     def __init__(self, cfg: SessionConfig) -> None:
         self._cfg = cfg
@@ -71,17 +80,24 @@ class Corrector:
         self.tokens_in = 0
         self.tokens_out = 0
 
-    async def check(self, learner_text: str, teacher_before: str | None) -> list[dict]:
+    async def check(
+        self, learner_text: str, teacher_before: str | None, reply: str | None = None, noted: list[dict] | None = None
+    ) -> list[dict]:
+        """Fautes de la phrase ; avec `reply`, seulement celles que le prof vient d'expliquer et qui manquent à `noted`."""
         if not self._client or len(learner_text.split()) < 2:
             return []
         context = f"Teacher said: {teacher_before[:400]}\n" if teacher_before else ""
+        content = f"{context}Learner said: {learner_text[:600]}"
+        if reply:
+            done = "; ".join(f"{e['original']} -> {e['correction']}" for e in noted or []) or "nothing"
+            content += f"\nTeacher answered: {reply[:800]}\nAlready noted: {done}"
         try:
             msg = await self._client.messages.create(
                 model=MODEL,
                 max_tokens=2000,
                 output_config={"effort": "low"},
-                system=self._system,
-                messages=[{"role": "user", "content": f"{context}Learner said: {learner_text[:600]}"}],
+                system=self._system + (_AFTER_REPLY if reply else ""),
+                messages=[{"role": "user", "content": content}],
             )
         except Exception:
             log.warning("vérification impossible", exc_info=True)
@@ -89,7 +105,8 @@ class Corrector:
         self.tokens_in += msg.usage.input_tokens
         self.tokens_out += msg.usage.output_tokens
         text = "".join(b.text for b in msg.content if b.type == "text")
-        return _parse(text)
+        known = {e[k].lower() for e in noted or [] for k in ("original", "correction")}
+        return [e for e in _parse(text) if e["original"].lower() not in known and e["correction"].lower() not in known]
 
 
 def _parse(text: str) -> list[dict]:

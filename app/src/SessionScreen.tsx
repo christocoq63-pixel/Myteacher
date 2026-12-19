@@ -222,6 +222,7 @@ function CorrectionsPanel() {
   return (
     <section className="corrections" aria-live="polite">
       <h3>À retenir ({items.length})</h3>
+      <p className="muted">📝 Après le cours, tu pourras faire des exercices sur ces erreurs.</p>
       <ol>
         {items
           .slice()

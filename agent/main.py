@@ -165,8 +165,7 @@ async def entrypoint(ctx: JobContext) -> None:
     corrector = Corrector(cfg)
     last_teacher: dict[str, str | None] = {"text": None}
 
-    async def _check(learner_text: str, teacher_before: str | None) -> None:
-        errors = await corrector.check(learner_text, teacher_before)
+    async def _note(errors: list[dict]) -> None:
         tracker.aux_llm_usd = (corrector.tokens_in * PRICE_IN + corrector.tokens_out * PRICE_OUT) / 1_000_000
         if not errors:
             return
@@ -176,6 +175,18 @@ async def entrypoint(ctx: JobContext) -> None:
             log.debug("envoi des corrections impossible", exc_info=True)
         if cfg.user_id:
             await record_errors(cfg.user_id, cfg.lang, ctx.room.name, errors)
+
+    async def _check(learner_text: str, teacher_before: str | None) -> list[dict]:
+        errors = await corrector.check(learner_text, teacher_before)
+        await _note(errors)
+        return errors
+
+    async def _check_reply(pending: tuple, reply: str) -> None:
+        """Le prof a pu expliquer une erreur que la première vérification n'a pas relevée."""
+        learner_text, teacher_before, first = pending
+        await _note(await corrector.check(learner_text, teacher_before, reply, await first))
+
+    to_review: list[tuple] = []  # phrase de l'élève en attente de la réponse du prof
 
     transcript: list[tuple[str, str]] = []  # pour mettre à jour la mémoire du prof en fin de cours
 
@@ -188,9 +199,12 @@ async def entrypoint(ctx: JobContext) -> None:
         if text and item.role in ("user", "assistant"):
             transcript.append((item.role, text))
         if item.role == "assistant":
+            if text and to_review:
+                asyncio.create_task(_check_reply(to_review.pop(), text))
             last_teacher["text"] = text
         elif item.role == "user" and text and corrector.enabled and not cfg.interview:
-            asyncio.create_task(_check(text, last_teacher["text"]))
+            before = last_teacher["text"]
+            to_review[:] = [(text, before, asyncio.create_task(_check(text, before)))]
 
     # Vitesse de la voix changée par l'élève pendant le cours.
     async def _read_speed(reader) -> None:

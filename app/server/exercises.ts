@@ -1,6 +1,6 @@
 // Exercices ciblés sur les fautes de l'élève (reprise de MonProf).
 //
-//   POST /api/exercises        { lang, native } → 6 exercices sur ses 3 catégories d'erreurs les plus fréquentes
+//   POST /api/exercises        { lang, native } → 6 exercices, un par erreur récente de l'élève (les plus récentes d'abord)
 //   POST /api/exercises/check  { lang, native, exercise, answer } → réponse juste ou non + explication
 //
 // Les erreurs viennent de la table user_errors (remplie par le prof pendant les cours).
@@ -34,7 +34,7 @@ export type ExerciseT = z.infer<typeof Exercise>;
 const ExerciseSet = z.object({ exercises: z.array(Exercise) });
 const Verdict = z.object({ correct: z.boolean(), feedback: z.string() });
 
-type ErrorRow = { original: string; correction: string; explanation: string | null; category: string };
+type ErrorRow = { original: string; correction: string; explanation: string | null; category: string; created_at: string };
 
 export type ExercisesResult =
   | { status: 200; body: { exercises: ExerciseT[]; categories: string[]; errorsCount: number } }
@@ -52,7 +52,7 @@ async function authorize(cfg: AccessEnv, authHeader: string | undefined): Promis
 
 async function recentErrors(cfg: AccessEnv, userId: string, lang: string): Promise<ErrorRow[]> {
   const q = new URLSearchParams({
-    select: 'original,correction,explanation,category',
+    select: 'original,correction,explanation,category,created_at',
     user_id: `eq.${userId}`,
     lang: `eq.${lang}`,
     order: 'created_at.desc',
@@ -65,11 +65,30 @@ async function recentErrors(cfg: AccessEnv, userId: string, lang: string): Promi
   return (await res.json()) as ErrorRow[];
 }
 
-/** Les 3 catégories où l'élève se trompe le plus. */
-function topCategories(errors: ErrorRow[]): string[] {
-  const counts = new Map<string, number>();
-  for (const e of errors) counts.set(e.category, (counts.get(e.category) ?? 0) + 1);
-  return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([c]) => c);
+const PER_SERIES = 6;
+
+/** Séries déjà faites depuis la dernière erreur relevée : la suivante porte sur les erreurs d'après. */
+async function seriesSince(cfg: AccessEnv, userId: string, lang: string, since: string): Promise<number> {
+  const q = new URLSearchParams({ select: 'id', user_id: `eq.${userId}`, lang: `eq.${lang}`, created_at: `gt.${since}`, limit: '50' });
+  const res = await fetch(`${cfg.supabaseUrl}/rest/v1/exercise_sessions?${q}`, {
+    headers: { apikey: cfg.serviceKey, Authorization: `Bearer ${cfg.serviceKey}` },
+  });
+  return res.ok ? ((await res.json()) as unknown[]).length : 0;
+}
+
+/**
+ * Le prof annonce un exercice sur chaque erreur qu'il explique : on prend donc les erreurs une par une,
+ * de la plus récente à la plus ancienne, et chaque nouvelle série avance dans la liste.
+ */
+export function pickErrors<T extends { original: string; correction: string }>(errors: T[], series: number): T[] {
+  const seen = new Set<string>();
+  const distinct = errors.filter((e) => {
+    const key = normalize(e.correction);
+    return !seen.has(key) && Boolean(seen.add(key));
+  });
+  const pages = Math.max(1, Math.ceil(distinct.length / PER_SERIES));
+  const start = (series % pages) * PER_SERIES;
+  return distinct.slice(start, start + PER_SERIES);
 }
 
 function names(body: { lang?: unknown; native?: unknown }) {
@@ -91,11 +110,10 @@ export async function generateExercises(
 
   const errors = await recentErrors(cfg, who, lang);
   if (errors.length === 0) return { status: 200, body: { exercises: [], categories: [], errorsCount: 0 } };
-  const categories = topCategories(errors);
-  const examples = errors
-    .filter((e) => categories.includes(e.category))
-    .slice(0, 15)
-    .map((e) => `- [${e.category}] "${e.original}" → "${e.correction}"`)
+  const chosen = pickErrors(errors, await seriesSince(cfg, who, lang, errors[0].created_at));
+  const categories = [...new Set(chosen.map((e) => e.category))];
+  const examples = chosen
+    .map((e, i) => `${i + 1}. [${e.category}] "${e.original}" → "${e.correction}"${e.explanation ? ` (${e.explanation})` : ''}`)
     .join('\n');
 
   const client = new Anthropic({ apiKey });
@@ -113,12 +131,13 @@ export async function generateExercises(
         role: 'user',
         content:
           `Here are mistakes this learner made recently in spoken lessons:\n${examples}\n\n` +
-          `Write exactly 6 NEW exercises (2 per category among: ${categories.join(', ')}) that practise the same rules ` +
-          'with different everyday sentences (do not reuse the learner\'s sentences). Mix the types: ' +
+          `Write exactly ${PER_SERIES} NEW exercises that practise these same rules: at least one for EACH numbered mistake, in that order` +
+          `${chosen.length < PER_SERIES ? ', then more on the same mistakes until you reach the total' : ''}. Use ` +
+          'different everyday sentences (do not reuse the learner\'s sentences). Mix the types: ' +
           '"fill_blank" (prompt contains ___ for one missing word or short group), ' +
           '"transform" (e.g. put the sentence in the past / negative / plural), ' +
           '"translate" (short sentence). Each answer must be short and unambiguous. ' +
-          'The "category" field must be one of the categories listed above.',
+          'The "category" field is the category of the mistake it practises.',
       },
     ],
   });
