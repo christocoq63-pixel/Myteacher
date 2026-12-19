@@ -5,10 +5,12 @@ import { duration, endedReason, langLabel, shortDay, type StudentRow } from './a
 import type { Usage } from './auth';
 import { teacherById } from './catalog';
 import { CATEGORY_LABELS } from './categories';
+import { countryName, type StudentDetails } from './studentDetails';
 import { type DayWork, WorkChart } from './WorkChart';
 
 type Notebook = { teacher: string; summary: string; facts: string[]; last_topics: string; follow_up: string; lessons_count: number; last_lesson_at: string | null };
 type Detail = {
+  details: StudentDetails | null;
   lessons: { started_at: string; seconds: number; cost_usd: number | null; teacher: string | null; lang: string | null }[];
   study: { ended_at: string; seconds: number; activity: 'exercises' | 'reading' | 'vocabulary' }[];
   notebooks: Notebook[];
@@ -74,12 +76,24 @@ export function AdminStudentFile({ student, onBack, onOpenSkills, onUsage }: {
   return (
     <div className="student-file">
       <button className="ghost" onClick={onBack}>← Tous les élèves</button>
-      <h2 className="student-name">{student.email}</h2>
+      <h2 className="student-name">{student.name ?? student.email}</h2>
       {error && <p className="card warn">{error}</p>}
       <Entitlement student={student} onUsage={onUsage} />
       {!detail && !error && <p className="card">Chargement…</p>}
       {detail && (
         <>
+          <section className="card memory-card">
+            <h2>Fiche</h2>
+            <p><a href={`mailto:${student.email}`}>{student.email}</a></p>
+            {detail.details ? (
+              <>
+                <p><a href={`tel:${detail.details.phone.replace(/[^+\d]/g, '')}`}>{detail.details.phone}</a></p>
+                <p>{detail.details.address}<br />{detail.details.postal_code} {detail.details.city}<br />{countryName(detail.details.country)}</p>
+              </>
+            ) : (
+              <p className="muted">Fiche pas encore remplie : elle sera demandée à sa prochaine connexion.</p>
+            )}
+          </section>
           <section className="card memory-card">
             <h2>Temps de travail</h2>
             <dl className="stats">

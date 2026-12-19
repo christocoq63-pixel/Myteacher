@@ -119,7 +119,8 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
   const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
   type Lesson = { started_at: string; seconds: number; cost_usd: number | null; config: { teacher?: string; lang?: string } | null };
   type Skill = { id: number; title: string; instructions: string; teacher: string | null; lang: string | null };
-  const [lessons, study, notebooks, skills, exercises, readings, results, words, errors] = await Promise.all([
+  const [details, lessons, study, notebooks, skills, exercises, readings, results, words, errors] = await Promise.all([
+    readAll(cfg, `student_details?${mine}&select=*&order=user_id`),
     readAll<Lesson>(cfg, `lesson_sessions?${mine}&select=started_at,seconds,cost_usd,config&order=started_at.desc`),
     readAll(cfg, `study_time?${mine}&select=ended_at,seconds,activity&order=ended_at.desc`),
     readAll<{ teacher: string }>(cfg, `teacher_memory?${mine}&select=*&order=last_lesson_at.desc`),
@@ -139,6 +140,7 @@ async function studentDetail(cfg: AccessEnv, userId: string): Promise<AdminResul
   return {
     status: 200,
     body: {
+      details: details[0] ?? null,
       lessons: lessons.map(({ config, ...l }) => ({ ...l, teacher: config?.teacher ?? null, lang: config?.lang ?? null })),
       study,
       notebooks,
@@ -169,8 +171,9 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
   if (body.action === 'list') {
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const weekAgo = Date.now() - 7 * 86_400_000;
-    const [users, lessons, study] = await Promise.all([
+    const [users, names, lessons, study] = await Promise.all([
       listUsers(cfg),
+      readAll<{ user_id: string; first_name: string; last_name: string }>(cfg, 'student_details?select=user_id,first_name,last_name&order=user_id', 100_000),
       readAll<Work & { at: string }>(cfg, `lesson_sessions?started_at=gte.${since}&select=user_id,seconds,at:started_at&order=id`, 100_000),
       readAll<Work & { at: string }>(cfg, `study_time?ended_at=gte.${since}&select=user_id,seconds,at:ended_at&order=id`, 100_000),
     ]);
@@ -182,6 +185,7 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
       if (Date.parse(w.at) > Date.parse(t.last_active)) t.last_active = w.at;
       work.set(w.user_id, t);
     }
+    const nameOf = new Map(names.map((n) => [n.user_id, `${n.first_name} ${n.last_name}`]));
     const students: unknown[] = [];
     for (let i = 0; i < users.length; i += 20) {
       const part = users.slice(i, i + 20);
@@ -190,6 +194,7 @@ export async function adminStudents(cfg: AccessEnv, authHeader: string | undefin
           part.map(async (u) => ({
             user_id: u.id,
             email: u.email ?? u.id,
+            name: nameOf.get(u.id) ?? null,
             usage: await fetchUsage(cfg, u.id),
             ...(work.get(u.id) ?? { week_seconds: 0, month_seconds: 0, last_active: null }),
           })),

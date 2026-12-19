@@ -5,6 +5,7 @@ import { OPTIONS } from './choices';
 export type StudentRow = {
   user_id: string;
   email: string;
+  name: string | null;
   usage: Usage | null;
   week_seconds: number;
   month_seconds: number;

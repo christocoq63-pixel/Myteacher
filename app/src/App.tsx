@@ -1,8 +1,11 @@
 import type { Session } from '@supabase/supabase-js';
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { authHeaders, fetchUsage, loadSettings, saveSettings, signOut, useSession, type Usage } from './auth';
+import { authHeaders, fetchUsage, isRecovery, loadSettings, saveSettings, signOut, useSession, type Usage } from './auth';
+import { AccountScreen } from './AccountScreen';
 import { AdminScreen } from './AdminScreen';
 import { TEACHERS, accentsFor, teacherById, validAccent } from './catalog';
+import { loadDetails, type StudentDetails } from './studentDetails';
+import { StudentDetailsForm } from './StudentDetailsForm';
 import { DEFAULT_CHOICE, OPTIONS, type Choice } from './choices';
 import { LoginScreen } from './LoginScreen';
 import { ExercisesScreen } from './ExercisesScreen';
@@ -43,17 +46,51 @@ function loadLocalChoice(): Choice {
 
 export default function App() {
   const { session, loading } = useSession();
+  const [recovering, setRecovering] = useState(isRecovery);
   if (loading) return <main className="setup"><p className="lead">Chargement…</p></main>;
   if (!session) return <LoginScreen />;
-  return <Home session={session} />;
+  if (recovering) return <AccountScreen recovery email={session.user.email ?? ''} onDone={() => setRecovering(false)} />;
+  return <WithDetails key={session.user.id} session={session} />;
 }
 
-function Home({ session }: { session: Session }) {
+/** La fiche de l'élève est obligatoire : demandée une fois, avant d'entrer dans l'appli. */
+function WithDetails({ session }: { session: Session }) {
+  const { id, email = '', user_metadata: meta } = session.user;
+  const [details, setDetails] = useState<StudentDetails | null | undefined>();
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    void loadDetails(id).catch(() => undefined).then((d) => {
+      setDetails(d);
+      setReady(true);
+    });
+  }, [id]);
+
+  if (!ready) return <main className="setup"><p className="lead">Chargement…</p></main>;
+  if (details === null) {
+    // Nom donné par Google, à vérifier par l'élève.
+    const [first = '', ...rest] = String(meta?.full_name ?? '').split(' ');
+    return (
+      <main className="setup login">
+        <header className="account">
+          <span>{email}</span>
+          <button className="ghost" onClick={() => void signOut()}>Se déconnecter</button>
+        </header>
+        <h1>Bienvenue !</h1>
+        <p className="lead">Complète ta fiche pour commencer. Elle n’est visible que par toi et l’équipe MyTeacher.</p>
+        <StudentDetailsForm userId={id} email={email} initial={{ first_name: first, last_name: rest.join(' ') }} submitLabel="Commencer" onSaved={setDetails} />
+      </main>
+    );
+  }
+  return <Home session={session} details={details ?? null} onDetails={setDetails} />;
+}
+
+function Home({ session, details, onDetails }: { session: Session; details: StudentDetails | null; onDetails: (d: StudentDetails) => void }) {
   const userId = session.user.id;
   const [choice, setChoice] = useState<Choice>(loadLocalChoice);
   const [inSession, setInSession] = useState(false);
   const [inExercises, setInExercises] = useState(false);
   const [inReader, setInReader] = useState(false);
+  const [inAccount, setInAccount] = useState(false);
   const [inAdmin, setInAdmin] = useState(false);
   const [inVocabulary, setInVocabulary] = useState(false);
   const [inTranslator, setInTranslator] = useState(false);
@@ -194,6 +231,7 @@ function Home({ session }: { session: Session }) {
     );
   }
   if (inTranslator) return <TranslatorScreen langLabel={langLabel} native={choice.native} voice={voice} onBack={() => setInTranslator(false)} />;
+  if (inAccount) return <AccountScreen email={session.user.email ?? ''} profile={{ userId, details, onSaved: onDetails }} onDone={() => setInAccount(false)} />;
   if (inAdmin) return <AdminScreen onBack={() => { setInAdmin(false); refreshUsage(); }} />;
   if (inExercises) {
     return (
@@ -210,8 +248,8 @@ function Home({ session }: { session: Session }) {
   return (
     <main className="setup">
       <header className="account">
-        <span>{session.user.email}</span>
-        <button className="ghost" onClick={() => void signOut()}>Se déconnecter</button>
+        <span>{details ? `${details.first_name} ${details.last_name}` : session.user.email}</span>
+        <button className="ghost" onClick={() => setInAccount(true)}>Mon compte</button>
       </header>
       <h1>MyTeacher <small>prototype</small></h1>
       <UsageBanner usage={usage} blocked={blocked} />

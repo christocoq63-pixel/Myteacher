@@ -1,0 +1,64 @@
+// Formulaire de la fiche élève : à la première connexion, puis dans « Mon compte ».
+import { useState, type FormEvent, type InputHTMLAttributes } from 'react';
+import { COUNTRIES, EMPTY_DETAILS, needsPostcode, saveDetails, type StudentDetails } from './studentDetails';
+
+type Props = {
+  userId: string;
+  email: string;
+  initial: Partial<StudentDetails> | null;
+  submitLabel: string;
+  onSaved: (d: StudentDetails) => void;
+};
+
+export function StudentDetailsForm({ userId, email, initial, submitLabel, onSaved }: Props) {
+  const [d, setD] = useState<StudentDetails>({ ...EMPTY_DETAILS, ...initial });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    const missing = (Object.keys(EMPTY_DETAILS) as (keyof StudentDetails)[]).some((k) => !d[k].trim() && (k !== 'postal_code' || needsPostcode(d.country)));
+    if (missing) return setError('Remplis toutes les cases.');
+    if (!/^\+?\d[\d .()/-]{5,24}$/.test(d.phone.trim())) return setError('Vérifie le numéro de téléphone, par exemple +33 6 12 34 56 78.');
+    setBusy(true);
+    try {
+      onSaved(await saveDetails(userId, d));
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const field = (key: keyof StudentDetails, label: string, props: InputHTMLAttributes<HTMLInputElement>) => (
+    <label className="field">
+      <span>{label}</span>
+      <input name={key} required value={d[key]} onChange={(e) => setD({ ...d, [key]: e.target.value })} {...props} />
+    </label>
+  );
+
+  return (
+    <form className="card login-form details-form" onSubmit={submit}>
+      {field('first_name', 'Prénom', { autoComplete: 'given-name', maxLength: 80 })}
+      {field('last_name', 'Nom', { autoComplete: 'family-name', maxLength: 80 })}
+      <label className="field wide">
+        <span>E-mail</span>
+        <input type="email" value={email} readOnly />
+      </label>
+      <label className="field wide">
+        <span>Pays</span>
+        <select name="country" required autoComplete="country" value={d.country} onChange={(e) => setD({ ...d, country: e.target.value })}>
+          <option value="" disabled>Choisis ton pays</option>
+          {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+        </select>
+      </label>
+      <div className="wide">{field('address', 'Adresse', { autoComplete: 'street-address', maxLength: 200 })}</div>
+      {field('postal_code', needsPostcode(d.country) ? 'Code postal' : 'Code postal (facultatif)', { autoComplete: 'postal-code', maxLength: 12, required: needsPostcode(d.country) })}
+      {field('city', 'Ville', { autoComplete: 'address-level2', maxLength: 100 })}
+      <div className="wide">{field('phone', 'Téléphone', { type: 'tel', autoComplete: 'tel', maxLength: 25, placeholder: '+33 6 12 34 56 78' })}</div>
+      {error && <p className="form-error wide" role="alert">{error}</p>}
+      <button className="start wide" disabled={busy}>{busy ? 'Un instant…' : submitLabel}</button>
+    </form>
+  );
+}

@@ -28,7 +28,7 @@ export function AdminStudents({ onOpenSkills }: { onOpenSkills: () => void }) {
     );
   }
 
-  const shown = students?.filter((s) => s.email.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
+  const shown = students?.filter((s) => `${s.name ?? ''} ${s.email}`.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
   const blocked = students?.filter((s) => endedReason(s.usage)).length ?? 0;
   return (
     <>
@@ -44,7 +44,7 @@ export function AdminStudents({ onOpenSkills }: { onOpenSkills: () => void }) {
             <div><dt>Bloqués</dt><dd>{blocked}</dd></div>
           </dl>
           {students.length > 3 && (
-            <input className="memory-filter" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Chercher un élève" placeholder="Chercher un élève par e-mail" />
+            <input className="memory-filter" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Chercher un élève" placeholder="Chercher un élève par nom ou e-mail" />
           )}
           <div className="card table-scroll">
             <table className="students-table">
@@ -56,7 +56,7 @@ export function AdminStudents({ onOpenSkills }: { onOpenSkills: () => void }) {
                   const ended = endedReason(s.usage);
                   return (
                     <tr key={s.user_id}>
-                      <td><button className="link" onClick={() => setOpenId(s.user_id)}>{s.email}</button></td>
+                      <td><button className="link" onClick={() => setOpenId(s.user_id)}>{s.name ?? s.email}</button>{s.name && <small className="row-email">{s.email}</small>}</td>
                       <td className="num">{duration(s.week_seconds)}</td>
                       <td className="num">{duration(s.month_seconds)}</td>
                       <td>{s.last_active ? shortDay(s.last_active) : 'aucune depuis 30 jours'}</td>
