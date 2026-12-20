@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { authHeaders, supabase } from './auth';
 import { CATEGORY_LABELS } from './categories';
+import { DictateInput } from './Dictate';
 import { useStudyTime } from './studyTime';
 import { hint } from './vocabulary';
 import { low, rich, t } from './i18n';
@@ -45,6 +46,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
   const [answer, setAnswer] = useState('');
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [firstTry, setFirstTry] = useState<string | null>(null); // première réponse, fausse : il reste un essai
+  const [dictating, setDictating] = useState(false);
   const [checking, setChecking] = useState(false);
   const [score, setScore] = useState(0);
   const [mistakes, setMistakes] = useState<Mistake[]>([]); // le prof en reparlera au prochain cours
@@ -91,7 +93,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
   };
 
   const check = async () => {
-    if (!exercises || !answer.trim()) return;
+    if (!exercises || dictating || !answer.trim()) return;
     setChecking(true);
     try {
       const v = await post<Verdict>('/api/exercises/check', { lang, accent, native, exercise: exercises[index], answer });
@@ -154,10 +156,12 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
               else void check();
             }}
           >
-            <input
+            <DictateInput
               key={`${index}-${firstTry === null ? 1 : 2}`}
               value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
+              onValue={setAnswer}
+              onBusy={setDictating}
+              sentence={exercises[index].type === 'fill_blank' ? exercises[index].prompt : undefined}
               placeholder={t('Ta réponse')}
               disabled={Boolean(verdict) || checking}
               autoFocus
@@ -168,7 +172,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
               spellCheck={false}
             />
             {!verdict ? (
-              <button key="check" className="start" disabled={checking || !answer.trim()}>
+              <button key="check" className="start" disabled={checking || dictating || !answer.trim()}>
                 {checking ? t('Vérification…') : firstTry === null ? t('Vérifier') : t('Vérifier mon 2e essai')}
               </button>
             ) : (
@@ -181,7 +185,7 @@ export function ExercisesScreen({ lang, accent, langLabel, native, onBack }: Pro
           {!verdict && firstTry !== null && (
             <div className="verdict retry" role="status">
               <b>{t('Pas encore. Il te reste un essai.')}</b>
-              <p>{t('Tu as écrit « {mot} ».', { mot: firstTry })}</p>
+              <p>{t('Ta réponse : « {mot} ».', { mot: firstTry })}</p>
               <p>{rich('Indice : {mot}', { mot: <span dir="auto" lang={lang}>{hint(exercises[index].answer)}</span> })}</p>
             </div>
           )}

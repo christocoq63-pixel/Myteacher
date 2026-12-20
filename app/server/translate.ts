@@ -2,6 +2,7 @@
 //
 //   POST /api/translate   { from, to, accent, text } → { text }
 //   POST /api/transcribe?lang=fr&other=en   (corps : l'audio du micro) → { text, lang }
+//                                           (sans « other » : réponse d'exercice dictée)
 //
 // Rien n'est enregistré : ni le son, ni le texte. Les clés restent sur le serveur.
 
@@ -61,8 +62,8 @@ export async function translate(cfg: AccessEnv, apiKey: string, authHeader: stri
 
 type Heard = { text: string; confidence: number; detected?: string };
 
-async function listen(key: string, type: string, audio: Buffer, languages: Record<string, string>[]): Promise<Heard | null> {
-  const q = new URLSearchParams({ model: 'nova-3', smart_format: 'true', mip_opt_out: 'true' });
+async function listen(key: string, type: string, audio: Buffer, languages: Record<string, string>[], format: Record<string, string> = { smart_format: 'true' }): Promise<Heard | null> {
+  const q = new URLSearchParams({ model: 'nova-3', mip_opt_out: 'true', ...format });
   for (const l of languages) for (const [k, v] of Object.entries(l)) q.append(k, v);
   const res = await fetch(`https://api.deepgram.com/v1/listen?${q}`, {
     method: 'POST',
@@ -101,7 +102,8 @@ export async function transcribe(cfg: AccessEnv, key: string, authHeader: string
     return { status: 200, body: { text: (swap ? b.text : a?.text) ?? '', lang: swap ? other : lang } };
   }
 
-  const heard = await listen(key, type, audio, [{ language }]);
+  // Réponse d'exercice dictée : « two » ne doit pas devenir « 2 ».
+  const heard = await listen(key, type, audio, [{ language }], { punctuate: 'true' });
   if (!heard) return { status: 502, body: { error: 'Je n’ai pas pu écouter, réessaie ou écris ton texte.' } };
   return { status: 200, body: { text: heard.text, lang } };
 }

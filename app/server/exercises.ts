@@ -181,6 +181,7 @@ export async function checkAnswer(
     system:
       `You grade one answer of a ${LANG_NAMES[lang]} learner. Accept any answer that is correct and natural, ` +
       'even if it differs from the expected one; ignore capitalisation, punctuation and accents typed without diacritics. ' +
+      'The answer may have been dictated: ignore digits written for number words. For "fill_blank", the learner may also give the whole completed sentence. ' +
       `Feedback: one short sentence in ${NATIVE_NAMES[native]}, kind and concrete (empty if correct).` +
       varietyRule(lang, body.accent) +
       ' An answer written in another variety of the language is correct, but the feedback then gives the form of the learner\'s variety.',

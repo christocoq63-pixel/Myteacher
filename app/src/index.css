@@ -78,6 +78,12 @@ button.secondary:disabled { opacity: 0.5; cursor: not-allowed; }
 .ex-prompt { margin: 0; font-size: 1.25rem; color: var(--title); }
 .exercise form { display: grid; gap: 8px; }
 .exercise input { font: inherit; font-size: 1.1rem; padding: 10px 12px; border-radius: var(--r-s); border: 1px solid var(--line); }
+.dictate { display: flex; gap: 10px; align-items: center; }
+.dictate + .muted { margin: 0; }
+.dictate input { flex: 1; min-width: 0; }
+.mic-button { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--brand); color: #fff; cursor: pointer; }
+.mic-button.on { background: #b0483a; }
+.mic-button:disabled { opacity: 0.5; cursor: default; }
 .verdict { border-radius: var(--r-s); padding: 10px 12px; }
 .verdict p { margin: 4px 0 0; }
 .verdict.ok { background: #e3f4ea; color: #1f5e3c; }

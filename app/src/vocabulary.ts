@@ -89,6 +89,17 @@ export function isRight(item: VocabItem, given: string): boolean {
   return [item.answer, ...item.alternatives].some((a) => clean(a) === g);
 }
 
+/** Phrase à trou dictée en entier : ne garde que ce qui remplit « ___ ». Sinon, rend ce qui a été dit. */
+export function gapFrom(sentence: string, heard: string): string {
+  const words = (s: string) => s.split(/\s+/).filter((w) => clean(w));
+  const [before, after = ''] = sentence.replace(/\([^)]*\)/g, '').split('___').map(words); // sans l'indice « (go) »
+  const said = words(heard);
+  const same = (a: string[], b: string[]) => a.length > 0 && clean(a.join(' ')) === clean(b.join(' '));
+  const end = said.length - after.length;
+  const whole = end > before.length && (same(before, said.slice(0, before.length)) || same([...after], said.slice(end)));
+  return (whole ? said.slice(before.length, end).join(' ') : heard).replace(/[\s.,!?;:]+$/, '');
+}
+
 /** Indice : première lettre puis un point par lettre (« t•••••• »). */
 export function hint(answer: string): string {
   return answer.slice(0, 1) + answer.slice(1).replace(/\p{L}/gu, '•');

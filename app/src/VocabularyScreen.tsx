@@ -6,6 +6,7 @@
 // Les mots reviennent ensuite en révision à intervalles croissants, et le prof les fait réutiliser en cours.
 import { Icon } from './Icon';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { DictateInput } from './Dictate';
 import { playText, type VoiceParams } from './readAloud';
 import { useStudyTime } from './studyTime';
 import {
@@ -150,6 +151,7 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
   const [steps, setSteps] = useState<Step[]>(() => buildSteps(run));
   const [index, setIndex] = useState(0);
   const [given, setGiven] = useState('');
+  const [dictating, setDictating] = useState(false);
   const [verdict, setVerdict] = useState<boolean | null>(null);
   const [firstTry, setFirstTry] = useState<string | null>(null); // première réponse, fausse : il reste un essai
   const [score, setScore] = useState(0);
@@ -275,12 +277,12 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
           <>
             {meaning}
             <p className="ex-prompt" lang={voice.lang}>{before}<span className="vocab-gap">{verdict === null ? hint(item.answer) : item.answer}</span>{after}</p>
-            <form onSubmit={(e) => { e.preventDefault(); if (verdict === null) answer(given); else next(); }}>
+            <form onSubmit={(e) => { e.preventDefault(); if (dictating) return; if (verdict === null) answer(given); else next(); }}>
               {verdict === null && (
                 <>
-                  <input key={`${index}-${firstTry === null ? 1 : 2}`} value={given} onChange={(e) => setGiven(e.target.value)} placeholder={t('Le mot qui manque')} aria-label={t('Le mot qui manque')}
+                  <DictateInput key={`${index}-${firstTry === null ? 1 : 2}`} value={given} onValue={setGiven} onBusy={setDictating} sentence={item.sentence} placeholder={t('Le mot qui manque')} aria-label={t('Le mot qui manque')}
                     autoFocus lang={voice.lang} autoCapitalize="off" autoComplete="off" spellCheck={false} />
-                  <button className="start" disabled={!given.trim()}>{t('Vérifier')}</button>
+                  <button className="start" disabled={dictating || !given.trim()}>{t('Vérifier')}</button>
                 </>
               )}
             </form>
@@ -290,7 +292,7 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
         {verdict === null && firstTry !== null && (
           <div className="verdict retry" role="status">
             <b>{t('Pas encore. Il te reste un essai.')}</b>
-            {step.type === 'write' && <p>{t('Tu as écrit « {mot} ».', { mot: firstTry })}</p>}
+            {step.type === 'write' && <p>{t('Ta réponse : « {mot} ».', { mot: firstTry })}</p>}
           </div>
         )}
 
@@ -298,7 +300,7 @@ function Practice({ run, progress, native, voice, teacherName, canTalk, onTalk, 
           <>
             <div className={verdict ? 'verdict ok' : 'verdict ko'} role="status">
               <b>{verdict ? (firstTry === null ? t('Bravo !') : t('Bravo, trouvé au 2e essai !')) : step.type === 'write' ? t('Réponse : {mot}', { mot: item.answer }) : t('Pas tout à fait.')}</b>
-              {!verdict && step.type === 'write' && <p>{t('Tu as écrit « {mot} ».', { mot: given })}</p>}
+              {!verdict && step.type === 'write' && <p>{t('Ta réponse : « {mot} ».', { mot: given })}</p>}
               <p><b lang={voice.lang}>{item.term}</b>{native === 'fr' ? ` : ${item.translation_fr}` : ''} <Listen key={`${index}-full`} voice={voice} text={full} /></p>
             </div>
             <button key={`next-${index}`} className="start" autoFocus onClick={next}>{index + 1 < steps.length ? t('Suivant') : t('Voir mon score')}</button>
