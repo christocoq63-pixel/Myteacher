@@ -1,4 +1,4 @@
-// Lecture de vrais textes (Wikipédia) par sujet, version simplifiée au niveau
+// Lecture de vrais textes (sources : voir server/sources.ts) par sujet, version simplifiée au niveau
 // de l'élève, mots cliquables et lexique personnel (reprise du lecteur de MonProf).
 import { Icon } from './Icon';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -8,6 +8,7 @@ import { useStudyTime } from './studyTime';
 import { low, t } from './i18n';
 
 const TOPICS: { id: string; label: string }[] = [
+  { id: 'news', label: 'Actualité' },
   { id: 'travel', label: 'Voyage' },
   { id: 'food', label: 'Cuisine' },
   { id: 'culture', label: 'Culture' },
@@ -19,7 +20,7 @@ const TOPICS: { id: string; label: string }[] = [
   { id: 'health', label: 'Santé' },
 ];
 
-type Article = { title: string; url: string; text: string; lang: string };
+type Article = { title: string; url: string; text: string; lang: string; source: string; license: string; licenseUrl: string | null; author?: string };
 type WordInfo = { lemma: string; translation: string; part_of_speech: string; explanation: string; example: string };
 type Picked = { word: string; sentence: string; info: WordInfo | null; error?: string; saved?: 'ok' | 'dup' | 'removed'; savedId?: number };
 type LexEntry = { id: number; word: string; translation: string; explanation: string | null; example: string | null; created_at: string };
@@ -109,7 +110,7 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
       setError(null);
       setPicked(null);
       try {
-        const art = await post<Article>('/api/reader/article', { lang, ...req, exclude: seen });
+        const art = await post<Article>('/api/reader/article', { lang, level, ...req, exclude: seen });
         setArticle(art);
         setSimple(null);
         setMode('original');
@@ -120,7 +121,7 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
         setLoading(null);
       }
     },
-    [lang, seen],
+    [lang, level, seen],
   );
 
   const showSimple = async () => {
@@ -233,7 +234,7 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
       ) : (
         <>
           <div className="topics">
-            {TOPICS.map((x) => (
+            {TOPICS.filter((x) => x.id !== 'news' || lang !== 'de').map((x) => (
               <button key={x.id} className={lastTopic === x.id ? 'chip on' : 'chip'} disabled={Boolean(loading)}
                 onClick={() => { setLastTopic(x.id); void load({ topic: x.id }); }}>
                 {t(x.label)}
@@ -247,7 +248,7 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
 
           {error && <p className="card warn">{error}</p>}
           {loading && <p className="card">{loading}</p>}
-          {!article && !loading && !error && <p className="card">{t('Choisis un sujet : tu liras un vrai texte de Wikipédia en {langue}. Touche un mot pour sa traduction : il s’ajoute tout seul à ton lexique.', { langue: low(langLabel) })}</p>}
+          {!article && !loading && !error && <p className="card">{t('Choisis un sujet : tu liras un vrai texte en {langue}. Touche un mot pour sa traduction : il s’ajoute tout seul à ton lexique.', { langue: low(langLabel) })}</p>}
 
           {article && (
             <article className="card text">
@@ -278,9 +279,9 @@ export function ReaderScreen({ lang, accent, langLabel, level, native, teacherNa
               </div>
               {text && <ClickableText paragraphs={paragraphs} active={aloud.state?.index} onWord={(w, s) => void onWord(w, s)} />}
               <p className="source" ref={endRef}>
-                {mode === 'simple' ? t('Adapté de ') : t('Source : ')}
-                <a href={article.url} target="_blank" rel="noreferrer">« {article.title} », {t('Wikipédia')}</a> — {t('licence')}{' '}
-                <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a>
+                {mode === 'simple' ? t('Adapté de ') : t('Extrait de ')}
+                <a href={article.url} target="_blank" rel="noreferrer">« {article.title} »</a>{article.author && `, ${article.author}`}, {article.source === 'Wikipédia' ? t('Wikipédia') : article.source} —{' '}
+                {article.licenseUrl ? <>{t('licence')} <a href={article.licenseUrl} target="_blank" rel="noreferrer">{article.license}</a></> : t('domaine public')}
               </p>
               <div className="discuss">
                 <p>{t('Tu as fini ? Parle de ce texte avec ton prof : questions sur le texte, ton avis, et les mots du texte à réutiliser.')}</p>
