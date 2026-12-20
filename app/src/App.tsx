@@ -185,10 +185,15 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
         else setPaid((p) => p && 'late');
       }
       if (tries) refreshUsage();
-      const b = await loadBilling().catch(() => null);
-      setBilling(b && (b.offers.length || b.subscription) ? b : null);
+      if (tries) setBilling(await loadBilling().catch(() => null));
     })();
   }, [userId, refreshUsage]);
+  // La vente dépend du pays de la fiche : on relit quand il change.
+  const country = details?.country;
+  useEffect(() => {
+    void loadBilling().catch(() => null).then(setBilling);
+  }, [userId, country]);
+  const canSubscribe = Boolean(billing && (billing.offers.length || billing.subscription));
 
   // Le bouton d'administration n'apparaît que pour les comptes administrateurs.
   useEffect(() => {
@@ -383,11 +388,12 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       onLearn={second && courses.length ? (lang) => { setInTranslator(false); setWish(lang); setChoosing('add'); } : undefined}
       onBack={() => setInTranslator(false)} />
   );
-  if (inSubscribe && billing) return <SubscribeScreen billing={billing} usage={usage} onBack={() => setInSubscribe(false)} />;
+  if (inSubscribe && billing && canSubscribe) return <SubscribeScreen billing={billing} usage={usage} onBack={() => setInSubscribe(false)} />;
   if (inAccount) return <AccountScreen email={session.user.email ?? ''} profile={{ userId, details, onSaved: onDetails }}
       learning={{ choice, taken: allCourses.map((c) => c.lang), assessment: assessmentFor(choice.lang), canStart: !blocked, onChange: updateAll, onInterview: () => { setInAccount(false); setInInterview(true); } }}
       looks={{ extras, onChange: (changes) => save({ ...prefs, extras: { ...extras, ...changes } }) }}
-      subscription={billing ? { active: Boolean(billing.subscription), onOpen: () => setInSubscribe(true) } : undefined}
+      subscription={canSubscribe ? { active: Boolean(billing?.subscription), onOpen: () => setInSubscribe(true) } : undefined}
+      saleClosed={!canSubscribe && Boolean(billing?.closed)}
       onAdmin={isAdmin ? () => { setInAccount(false); setInAdmin(true); } : undefined}
       onDone={() => setInAccount(false)} />;
   const lessonsWith = usedTeachers.find((u) => u.id === choice.teacher)?.lessons ?? 0;
@@ -473,7 +479,8 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       usage={usage}
       blocked={blocked}
       paid={paid}
-      onSubscribe={billing ? () => setInSubscribe(true) : undefined}
+      onSubscribe={canSubscribe ? () => setInSubscribe(true) : undefined}
+      saleClosed={!canSubscribe && Boolean(billing?.closed)}
       subscribed={Boolean(billing?.subscription)}
       tiles={tiles}
       onInstall={installed ? undefined : () => setInInstall(true)}

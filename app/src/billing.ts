@@ -4,7 +4,8 @@ import { currentUi, locale, t } from './i18n';
 
 export type Offer = { id: 'month' | 'year'; amount: number; currency: string };
 export type Subscription = { offer: Offer['id']; status: string; until: string; ending: boolean };
-export type Billing = { offers: Offer[]; subscription: Subscription | null };
+/** closed : la vente n'est pas ouverte dans le pays de la fiche. */
+export type Billing = { offers: Offer[]; subscription: Subscription | null; closed: boolean };
 
 async function call<T>(path: string, body?: Record<string, unknown>): Promise<T> {
   const res = await fetch(`/api/billing${path}`, {

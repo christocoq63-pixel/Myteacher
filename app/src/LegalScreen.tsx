@@ -47,6 +47,7 @@ export function LegalScreen() {
 
       <h2>4. L’abonnement et les prix</h2>
       <p>L’abonnement est proposé au mois ou à l’année. Il donne droit à <b>900 minutes de cours par mois</b>, dans une langue. Les minutes non utilisées ne sont pas reportées sur le mois suivant. Les prix, toutes taxes comprises, sont affichés en euros dans l’application avant le paiement.</p>
+      <p>L’abonnement est en vente pour les élèves qui habitent dans l’Union européenne, départements français d’outre-mer compris, ou à Monaco. Ailleurs, seul l’essai gratuit est proposé pour le moment.</p>
       <p>Pour s’abonner, l’élève doit être majeur ou avoir l’accord de la personne qui exerce l’autorité parentale.</p>
 
       <h2>5. Le paiement et le renouvellement</h2>

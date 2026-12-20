@@ -30,12 +30,13 @@ type Props = {
   looks?: { extras: Record<string, string>; onChange: (changes: Record<string, string>) => void };
   /** Présent quand la vente est ouverte. */
   subscription?: { active: boolean; onOpen: () => void };
+  saleClosed?: boolean; // pas de vente dans le pays de la fiche
   /** Présent pour les administrateurs seulement. */
   onAdmin?: () => void;
   onDone: () => void;
 };
 
-export function AccountScreen({ email, recovery = false, profile, learning, looks, subscription, onAdmin, onDone }: Props) {
+export function AccountScreen({ email, recovery = false, profile, learning, looks, subscription, saleClosed, onAdmin, onDone }: Props) {
   const [detailsSaved, setDetailsSaved] = useState(false);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -72,6 +73,7 @@ export function AccountScreen({ email, recovery = false, profile, learning, look
       {subscription && (
         <button className={subscription.active ? 'secondary' : 'start'} onClick={subscription.onOpen}>{subscription.active ? t('Mon abonnement') : t('Voir les abonnements')}</button>
       )}
+      {saleClosed && <p className="muted">{t('Les abonnements ne sont pas encore ouverts dans ton pays.')}</p>}
       {learning && (
         <section className="my-learning">
           <Chips label={t('Mon niveau en {langue}', { langue: langInText(learning.choice.lang) })} options={optionsFor('level')} value={learning.choice.level} onChange={(level) => learning.onChange({ level })} />

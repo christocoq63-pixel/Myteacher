@@ -1,6 +1,7 @@
 // Abonnement payé par Stripe : au mois ou à l'année, 900 minutes de cours par mois.
 //
-//   GET  /api/billing           → { offers, subscription } (offers vide : vente pas encore ouverte)
+//   GET  /api/billing           → { offers, subscription, closed } (offers vide : vente pas encore ouverte,
+//                                 ou fermée dans le pays de l'élève si closed est vrai)
 //   POST /api/billing/checkout  { offer: 'month' | 'year', accept: true, ui } → { url } page de paiement Stripe
 //   POST /api/billing/portal    { ui } → { url } carte, factures, résiliation (page Stripe)
 //   POST /api/billing/sync      → relit l'abonnement chez Stripe (retour de paiement)
@@ -18,6 +19,10 @@ type Offer = keyof typeof OFFER_KEYS;
 export const MONTHLY_MINUTES = 900;
 /** Paiement refusé : l'élève garde ses cours quelques jours, le temps de changer de carte. */
 const GRACE_DAYS = 3;
+
+/** Pays où l'abonnement est en vente : Union européenne, Monaco et départements français d'outre-mer (qui ont leur
+ *  propre code). Ailleurs, l'essai reste ouvert, mais la TVA n'est pas prévue. Un abonnement déjà pris continue. */
+const SALE_COUNTRIES = new Set('AT BE BG CY CZ DE DK EE ES FI FR GR HR HU IE IT LT LU LV MC MT NL PL PT RO SE SI SK GF GP MQ RE YT'.split(' '));
 
 export type BillingEnv = { secretKey: string; webhookSecret: string; appUrl: string };
 export type BillingResult = { status: number; body: unknown };
@@ -89,6 +94,10 @@ async function syncCustomer(cfg: AccessEnv, stripe: Stripe, userId: string, cust
   }
 }
 
+/** Pays de la fiche ; undefined si elle n'est pas remplie. */
+const countryOf = async (cfg: AccessEnv, userId: string) =>
+  (await rows<{ country: string }>(await rest(cfg, `student_details?user_id=eq.${userId}&select=country`), 'student_details'))[0]?.country;
+
 const LIVE = ['active', 'trialing', 'past_due'];
 const iso = (seconds: number) => new Date(seconds * 1000).toISOString();
 
@@ -155,11 +164,14 @@ const uiOf = (v: unknown) => UIS.find((u) => u === v) ?? 'fr';
 export async function billingInfo(cfg: AccessEnv, env: BillingEnv | null, auth: string | undefined): Promise<BillingResult> {
   const userId = await verifyUser(cfg, auth);
   if (!userId) return { status: 401, body: { error: 'Connecte-toi pour continuer.' } };
-  if (!env) return { status: 200, body: { offers: [], subscription: null } };
+  if (!env) return { status: 200, body: { offers: [], subscription: null, closed: false } };
   const stripe = stripeFor(env.secretKey);
   const customer = await customerOf(cfg, userId);
-  const [offers, sub] = await Promise.all([legalReady() ? loadOffers(stripe, env.secretKey) : [], customer ? currentSubscription(stripe, customer) : null]);
-  return { status: 200, body: { offers: offers.map(({ price: _, ...o }) => o), subscription: view(sub) } };
+  const [offers, sub, country] = await Promise.all([
+    legalReady() ? loadOffers(stripe, env.secretKey) : [], customer ? currentSubscription(stripe, customer) : null, countryOf(cfg, userId),
+  ]);
+  const closed = offers.length > 0 && country !== undefined && !SALE_COUNTRIES.has(country);
+  return { status: 200, body: { offers: closed ? [] : offers.map(({ price: _, ...o }) => o), subscription: view(sub), closed } };
 }
 
 export async function billingAction(
@@ -183,6 +195,9 @@ export async function billingAction(
   if (body.accept !== true) return { status: 400, body: { error: 'Accepte les conditions de vente pour continuer.' } };
   const offer = (await loadOffers(stripe, env.secretKey)).find((o) => o.id === body.offer);
   if (!offer) return { status: 400, body: { error: 'Choisis une formule.' } };
+  const country = await countryOf(cfg, userId);
+  if (!country) return { status: 400, body: { error: 'Remplis d’abord ta fiche dans « Mon compte ».' } };
+  if (!SALE_COUNTRIES.has(country)) return { status: 403, body: { error: 'Les abonnements ne sont pas encore ouverts dans ton pays.' } };
   const customer = await ensureCustomer(cfg, stripe, userId);
   const sub = await currentSubscription(stripe, customer);
   if (sub && LIVE.includes(sub.status)) {

@@ -22,6 +22,7 @@ export type HomeProps = {
   blocked: string | null;
   paid: 'wait' | 'ok' | 'late' | null; // retour de la page de paiement
   onSubscribe?: () => void; // absent : la vente n'est pas ouverte
+  saleClosed?: boolean; // la vente n'est pas ouverte dans le pays de l'élève
   subscribed: boolean;
   locked: boolean; // entretien de niveau pas encore fait : tout le menu y mène
   tiles: HomeTile[];
@@ -230,7 +231,7 @@ function NoTeacher() {
 }
 
 /** Paiement reçu, accès terminé, ou essai bientôt fini. */
-function AccessNote({ blocked, usage, paid, onSubscribe, subscribed }: HomeProps) {
+function AccessNote({ blocked, usage, paid, onSubscribe, saleClosed, subscribed }: HomeProps) {
   if (paid === 'wait') return <div className="card" role="status">{t('Paiement reçu, on ouvre ton abonnement…')}</div>;
   if (paid === 'ok' && !blocked) return <div className="card paid" role="status">{t('✓ Merci ! Ton abonnement est actif.')}</div>;
   if (paid === 'late') return <div className="card warn" role="status">{t('Ton abonnement n’apparaît pas encore. Recharge la page dans une minute ; inutile de payer une deuxième fois.')}</div>;
@@ -238,12 +239,12 @@ function AccessNote({ blocked, usage, paid, onSubscribe, subscribed }: HomeProps
   if (blocked) {
     return (
       <div className="card warn access-note">
-        <p>{blocked}{usage && onSubscribe && !subscribed && <> {t('Abonne-toi pour continuer : ton prof et tes progrès sont gardés.')}</>}</p>
+        <p>{blocked}{usage && onSubscribe && !subscribed && <> {t('Abonne-toi pour continuer : ton prof et tes progrès sont gardés.')}</>}{usage && saleClosed && <> {t('Les abonnements ne sont pas encore ouverts dans ton pays.')}</>}</p>
         {usage && button}
       </div>
     );
   }
-  if (!usage || usage.plan !== 'trial' || !onSubscribe) return null;
+  if (!usage || usage.plan !== 'trial' || (!onSubscribe && !saleClosed)) return null;
   const days = Math.ceil((Date.parse(usage.period_end) - Date.now()) / 86_400_000);
   if (days > 3 && usage.minutes_left > 20) return null;
   return (
@@ -251,6 +252,7 @@ function AccessNote({ blocked, usage, paid, onSubscribe, subscribed }: HomeProps
       <p>
         {days > 3 ? t('Il te reste {n} minutes d’essai gratuit.', { n: Math.floor(usage.minutes_left) })
           : days > 1 ? t('Ton essai gratuit se termine dans {n} jours.', { n: days }) : t('Ton essai gratuit se termine aujourd’hui ou demain.')}
+        {saleClosed && <> {t('Les abonnements ne sont pas encore ouverts dans ton pays.')}</>}
       </p>
       {button}
     </div>
