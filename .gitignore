@@ -1,0 +1,21 @@
+# Copies de référence de l'ancienne appli MonProf (dépôt séparé)
+monprof/
+monprof.git/
+
+# Secrets : ne jamais commiter de clés (ce dépôt est public)
+.env
+.env.*
+!.env.example
+*.local
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Node
+node_modules/
+dist/
+
+# Claude Code (réglages personnels)
+.claude/settings.local.json

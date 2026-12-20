@@ -1,0 +1,14 @@
+{
+  "version": "2026-12-20",
+  "seller": {
+    "name": "Sextant Consulting",
+    "form": "SASU au capital de 70 000 €",
+    "registration": "440 301 653 RCS Aix-en-Provence",
+    "vat": "FR02440301653",
+    "address": "1330 avenue J.R.G. Gautier de la Lauzière, bât. B5, 13080 Aix-en-Provence, France",
+    "email": "contact@sextant-consulting.com",
+    "phone": "",
+    "director": "Christophe Coquille"
+  },
+  "mediator": { "name": "", "address": "", "website": "" }
+}
