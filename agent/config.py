@@ -115,6 +115,7 @@ class SessionConfig:
     # Chargés au début du cours (jamais envoyés par l'appli) :
     memory: dict | None = None  # carnet du prof sur cet élève (table teacher_memory)
     schedule: dict | None = None  # planning et prochain rendez-vous (voir schedule.py)
+    visits: list = field(default_factory=list)  # dernières séances avec ce prof, la plus récente d'abord
     activity: dict = field(default_factory=dict)  # textes lus et exercices (voir memory.load_context)
     skills: list = field(default_factory=list)  # consignes de l'administrateur (table teacher_skills)
     # Posés par le serveur de jetons (jamais par le client) :

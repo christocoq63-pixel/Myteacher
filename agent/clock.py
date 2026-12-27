@@ -63,6 +63,27 @@ def elapsed(at: datetime, cfg: SessionConfig, now: datetime | None = None) -> st
     return f"about {round(days / 365)} years ago"
 
 
+def last_seen(cfg: SessionConfig, memory: dict | None = None) -> datetime | None:
+    """Fin de la dernière séance avec ce prof, d'après le carnet et les séances enregistrées (même très courtes)."""
+    ends = [parse((memory or cfg.memory or {}).get("last_lesson_at")), *(parse(v.get("ended_at")) for v in cfg.visits)]
+    return max((at for at in ends if at), default=None)
+
+
+def visits_today(cfg: SessionConfig, now: datetime | None = None) -> int:
+    """Nombre de fois où ils se sont déjà vus aujourd'hui (jour de l'élève)."""
+    tz = zone(cfg)
+    today = (now or datetime.now(timezone.utc)).astimezone(tz).date()
+    n = sum(1 for v in cfg.visits if (at := parse(v.get("ended_at"))) and at.astimezone(tz).date() == today)
+    seen = last_seen(cfg)
+    return n or int(bool(seen and seen.astimezone(tz).date() == today))
+
+
+def moment(cfg: SessionConfig, now: datetime | None = None) -> str:
+    """Moment de la journée de l'élève, pour choisir entre bonjour et bonsoir."""
+    hour = (now or datetime.now(timezone.utc)).astimezone(zone(cfg)).hour
+    return "night" if hour < 5 else "morning" if hour < 12 else "afternoon" if hour < 18 else "evening"
+
+
 def dated(value, cfg: SessionConfig, now: datetime | None = None) -> str:
     """« Monday 14 December 2026 at 18:05 (5 days ago) », ou « date unknown »."""
     at = parse(value)

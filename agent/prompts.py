@@ -9,6 +9,7 @@ Différences avec l'ancienne version écrite :
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 import clock
@@ -127,11 +128,11 @@ ROLE-PLAY (this lesson is a real-life situation, not a free conversation):
 
 def _time_block(cfg: SessionConfig) -> str:
     """Le prof sait quel jour on est et depuis quand ils ne se sont pas parlé."""
-    last = (cfg.memory or {}).get("last_lesson_at")
+    last = clock.last_seen(cfg)
     lines = ["", "TIME (for the learner):", f"- This lesson starts on {clock.now_line(cfg)}."]
     if last:
         lines += [
-            f"- Your last conversation together was on {clock.dated(last, cfg)}.",
+            f"- Your last conversation together was on {clock.dated(last.isoformat(), cfg)}.",
             "- Place everything in time, like a real person: compare the dates in your notebook with today. If something was planned for a date that has now passed,",
             "  ask how it WENT; if it is today or still to come, talk about it as such. Say it naturally (\"last Monday\", \"two weeks ago\", \"earlier today\"), never as digits.",
             "- If you spoke earlier today, carry on from there instead of starting again. If it has been more than two weeks, say you are glad to see them again and ask what is new, without reproach.",
@@ -297,7 +298,7 @@ def _exercise_opening(cfg: SessionConfig) -> str:
         return (f"Then say you saw they finished the vocabulary series \"{_short(done['title'], 100)}\" ({done['score']} out of {done['total']}), "
                 "praise them briefly, then pick ONE word or expression from the vocabulary list and ask one easy question about their life that they can answer with it, "
                 "naming the word so that they use it. ")
-    if status == "todo":
+    if status == "todo" and not clock.visits_today(cfg) and _turn(cfg) % 3 == 0:  # pas à chaque cours
         return ("Then mention that a short series of exercises made from their own mistakes is waiting in the app and that they have not done it yet; "
                 "encourage them lightly to do it after the lesson, and ask in one short question whether something is stopping them or seems difficult. No blame. ")
     return ""
@@ -333,37 +334,85 @@ DISCUSSING A TEXT (the learner has just read the text below and wants to talk ab
 """
 
 
+def _turn(cfg: SessionConfig) -> int:
+    """Compteur qui avance chaque jour et à chaque séance : il fait tourner les accueils."""
+    return datetime.now(timezone.utc).astimezone(clock.zone(cfg)).toordinal() + clock.visits_today(cfg)
+
+
+def _hello(cfg: SessionConfig) -> str:
+    """Le bonjour lui-même : première fois, retour dans la journée, ou nouveau jour."""
+    part = clock.moment(cfg)
+    seen, today = clock.last_seen(cfg), clock.visits_today(cfg)
+    name = "Use their first name if your notebook has it; do not introduce yourself again. "
+    if not seen:
+        return f"Greet the learner warmly in the target language, with the greeting that fits the {part}, and introduce yourself by name in one short sentence. "
+    if today:
+        minutes = (datetime.now(timezone.utc) - seen).total_seconds() / 60
+        hello = ("The learner is coming BACK: you already said hello to each other today, so do not greet them as if it were a new day. "
+                 "Open with the natural equivalent, in the target language, of \"hello again\" / \"re-bonjour\" / \"back already?\". ")
+        if minutes < 15:
+            hello += "They left only a few minutes ago (perhaps the connection dropped): be light about it. "
+        elif today >= 2:
+            hello += f"It is already visit number {today + 1} today: be playful and pleased about it. "
+        return hello + name
+    days = (datetime.now(timezone.utc) - seen).days
+    hello = f"Greet the learner warmly in the target language, like a teacher happy to see a learner they know, with the greeting that fits the {part}. "
+    if days >= 14:
+        hello += "It has been a while: say you are glad to see them again, without reproach. "
+    return hello + name
+
+
+def _first_question(cfg: SessionConfig) -> str:
+    """La question d'ouverture, différente d'un cours à l'autre."""
+    mem, seen, today = cfg.memory or {}, clock.last_seen(cfg), clock.visits_today(cfg)
+    follow_up = clock.situate(_short(mem.get("follow_up"), 600), cfg)
+    pick_up = (
+        "Then ask about the 'To follow up' item of your notebook in one short question. "
+        f"It is now {clock.now_line(cfg)}. Your note, with the app's time marks: {follow_up}. "
+        "Check the mark of the event before you speak: 'not happened yet' → it is still AHEAD, so ask if they are ready or how they feel about it, in the future tense; "
+        "TODAY → ask whether it has happened yet; YESTERDAY or 'in the past' → ask how it went. "
+    )
+    how_are_you = "Then simply ask how they are, as friends do, and nothing else: you will come to the lesson once they have answered. "
+    if not seen:
+        return "Then ask them how they are, and nothing else. "
+    if today:
+        if (datetime.now(timezone.utc) - seen).total_seconds() < 15 * 60:
+            return "Then ask, in one short question, if they want to carry on with what you were talking about. "
+        options = [
+            "Then ask, in one short question, how their day has been since you last spoke. ",
+            "Then ask, in one short question, what they would like to talk about this time. ",
+            "Then ask, in one short question, what brings them back. ",
+        ]
+        return options[_turn(cfg) % len(options)]
+    if (datetime.now(timezone.utc) - seen).days >= 14:
+        return "Then ask, in one short question, how they are and what is new. "
+    # Un événement d'hier, d'aujourd'hui ou de demain passe avant tout.
+    if any(mark in follow_up for mark in ("[TODAY]", "[YESTERDAY]", "[TOMORROW")):
+        return pick_up
+    options = [
+        how_are_you,
+        f"Then ask one short, friendly question that fits this moment of their week (it is {clock.now_line(cfg)}): their morning, their evening, their weekend, their plans... ",
+    ]
+    if follow_up:
+        options.insert(1, pick_up)
+    return options[_turn(cfg) % len(options)]
+
+
 def build_greeting_instructions(cfg: SessionConfig) -> str:
     native = NATIVE_LANGUAGES[cfg.native]
     if cfg.reading_text:
         return (
-            "Greet the learner warmly in the target language"
-            + (" like a teacher who knows them (first name if you have it, no self-introduction), " if cfg.memory
-               else ", introduce yourself by name in one short sentence, ")
-            + f"say that you would love to talk about the text they just read (\"{cfg.reading_title}\"), "
+            _hello(cfg)
+            + f"Then say that you would love to talk about the text they just read (\"{cfg.reading_title}\"), "
             "and ask one simple, open question about it. Stay within the level constraints."
         )
     sc = cfg.scenario_info
-    mem = cfg.memory or {}
     exercises = _exercise_opening(cfg)
     if exercises and not sc:
         return (
-            "Greet the learner warmly in the target language"
-            + (", like a teacher happy to see a learner they know (first name if your notebook has it, no self-introduction). " if mem
-               else " and introduce yourself by name in one short sentence. ")
+            _hello(cfg)
             + exercises
             + "Keep it to two or three short sentences and only ONE question; talk about your notebook or their readings later in the lesson. "
-            "Stay within the level constraints."
-        )
-    if mem and not sc:
-        return (
-            "Greet the learner warmly in the target language, like a teacher happy to see a learner they know "
-            "(use their first name if your notebook has it; do not introduce yourself again). "
-            "Then pick up one thing from your notebook, ideally the 'To follow up' item (or a text they have just read), and ask about it in one short question. "
-            f"It is now {clock.now_line(cfg)}, and you last spoke {clock.dated(mem.get('last_lesson_at'), cfg)}. "
-            f"Your follow-up note, with the app's time marks: {clock.situate(_short(mem.get('follow_up'), 600), cfg) or 'none'}. "
-            "Check the mark of the event before you speak: 'not happened yet' → it is still AHEAD, so ask if they are ready or how they feel about it, in the future tense; "
-            "TODAY → ask whether it has happened yet; YESTERDAY or 'in the past' → ask how it went. "
             "Stay within the level constraints."
         )
     if sc:
@@ -373,7 +422,8 @@ def build_greeting_instructions(cfg: SessionConfig) -> str:
             "Stay within the level constraints."
         )
     return (
-        "Greet the learner warmly in the target language, introduce yourself by name in one short sentence, "
-        f"and ask one simple question to start the conversation. Stay within the level constraints. "
-        f"Do not use {native} unless the level is beginner, in which case you may add a very short {native} welcome."
+        _hello(cfg)
+        + _first_question(cfg)
+        + "One or two short sentences in all and only ONE question. Use fresh wording, not a stock phrase. Stay within the level constraints."
+        + (f" You may add a very short {native} welcome." if cfg.level == "beginner" and not clock.last_seen(cfg) else "")
     )

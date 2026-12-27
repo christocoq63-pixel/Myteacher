@@ -69,7 +69,7 @@ async def load_context(cfg: SessionConfig) -> tuple[dict | None, list[dict], dic
                     log.warning("Lecture %s impossible", table, exc_info=True)
                     return []
 
-            mem_rows, skills, reads, sessions, errors, vocab, vocab_results, vocab_sets, levels = await asyncio.gather(
+            mem_rows, skills, reads, sessions, errors, vocab, vocab_results, vocab_sets, levels, visits = await asyncio.gather(
                 get(f"teacher_memory?user_id=eq.{cfg.user_id}&teacher=eq.{cfg.teacher}&select=*"),
                 get(f"teacher_skills?{skills_q}", personal=False),
                 get(f"reading_history?{mine}&select=title,excerpt,read_at&order=read_at.desc&limit=12"),
@@ -82,13 +82,22 @@ async def load_context(cfg: SessionConfig) -> tuple[dict | None, list[dict], dic
                 get(f"vocab_results?user_id=eq.{cfg.user_id}&select=set_id,score,total,created_at&order=created_at.desc&limit=200"),
                 get(f"vocab_sets?lang=eq.{cfg.lang}&level=in.({','.join(CEFR[cfg.level])})&active=eq.true&select=id,title&order=position"),
                 get(f"level_assessments?{mine}&select=*&order=created_at.desc&limit=1"),
+                # Toutes les séances avec ce prof, même trop courtes pour le carnet.
+                get(
+                    f"lesson_sessions?user_id=eq.{cfg.user_id}&config->>teacher=eq.{cfg.teacher}&config->>lang=eq.{cfg.lang}"
+                    "&seconds=gte.5&select=started_at,ended_at&order=started_at.desc&limit=10"
+                ),
             )
     except Exception:
         log.warning("Mémoire / skills indisponibles", exc_info=True)
         return None, [], {}
     memory = mem_rows[0] if mem_rows else None
-    activity = build_activity(cfg.lang, memory, reads, sessions, errors)
-    activity["vocabulary"] = build_vocabulary(memory, vocab, vocab_results, vocab_sets)
+    # Ce qui est nouveau l'est depuis la dernière fois qu'ils se sont vus, même brièvement.
+    cfg.visits = visits
+    seen = clock.last_seen(cfg, memory)
+    since = {"last_lesson_at": seen.isoformat()} if seen else None
+    activity = build_activity(cfg.lang, since, reads, sessions, errors)
+    activity["vocabulary"] = build_vocabulary(since, vocab, vocab_results, vocab_sets)
     activity["assessment"] = levels[0] if levels else None
     return memory, skills, activity
 

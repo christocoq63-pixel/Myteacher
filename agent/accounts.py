@@ -66,3 +66,21 @@ async def record_lesson(
                     log.info("Séance enregistrée : %s s pour l'élève %s…", row["seconds"], user_id[:8])
     except Exception:
         log.exception("Séance non enregistrée (Supabase injoignable)")
+
+
+async def update_lesson_cost(room: str, cost_usd: float) -> None:
+    """Ajoute après coup le coût du carnet, calculé une fois la séance enregistrée."""
+    sb = _supabase()
+    if not sb:
+        return
+    url, key = sb
+    headers = {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json", "Prefer": "return=minimal"}
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as http:
+            async with http.patch(
+                f"{url}/rest/v1/lesson_sessions", params={"room": f"eq.{room}"}, json={"cost_usd": round(cost_usd, 4)}, headers=headers
+            ) as res:
+                if res.status >= 300:
+                    log.warning("Coût de la séance non mis à jour (HTTP %s)", res.status)
+    except Exception:
+        log.warning("Coût de la séance non mis à jour", exc_info=True)

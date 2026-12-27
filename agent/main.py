@@ -28,7 +28,7 @@ from livekit.plugins.azure.tts import ProsodyConfig as AzureProsody
 
 from datetime import datetime, timezone
 
-from accounts import record_lesson
+from accounts import record_lesson, update_lesson_cost
 from interview import conduct, greeting_instructions, interview_instructions
 from schedule import load_schedule, publisher, schedule_tools, voice_config, wrap_up_instructions, booking_question, closing_block
 from memory import load_context, record_vocabulary_use, update_memory
@@ -107,7 +107,8 @@ class Prof(Agent):
     async def on_enter(self) -> None:
         # Le prof parle en premier, comme en début de cours.
         greeting = greeting_instructions if self._cfg.interview else build_greeting_instructions
-        self.session.generate_reply(instructions=greeting(self._cfg))
+        # Un bruit à l'ouverture du micro ne doit pas couper son bonjour.
+        self.session.generate_reply(instructions=greeting(self._cfg), allow_interruptions=False)
 
 
 # ─── Serveur d'agents ────────────────────────────────────────────────────────
@@ -221,13 +222,7 @@ async def entrypoint(ctx: JobContext) -> None:
     started_at = datetime.now(timezone.utc)
 
     async def _on_shutdown() -> None:
-        # Le prof met son carnet à jour avant de partir (compté dans le coût du cours).
-        if not cfg.interview:
-            memory_cost, _ = await asyncio.gather(
-                update_memory(cfg, cfg.memory, transcript, said_at), record_vocabulary_use(cfg, transcript)
-            )
-            tracker.aux_llm_usd += memory_cost
-        tracker.log_summary()
+        # La séance d'abord : si l'élève revient aussitôt, le prof doit savoir qu'ils viennent de se parler.
         if cfg.user_id:
             snap = tracker.snapshot()
             await record_lesson(
@@ -238,6 +233,15 @@ async def entrypoint(ctx: JobContext) -> None:
                 cost_usd=snap["total_usd"],
                 config=snap["config"],
             )
+        # Puis le prof met son carnet à jour ; ce coût est ajouté à celui du cours.
+        if not cfg.interview:
+            memory_cost, _ = await asyncio.gather(
+                update_memory(cfg, cfg.memory, transcript, said_at), record_vocabulary_use(cfg, transcript)
+            )
+            tracker.aux_llm_usd += memory_cost
+            if cfg.user_id and memory_cost:
+                await update_lesson_cost(ctx.room.name, snap["total_usd"] + memory_cost)
+        tracker.log_summary()
 
     ctx.add_shutdown_callback(_on_shutdown)
 
