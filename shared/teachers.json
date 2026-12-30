@@ -171,6 +171,35 @@
             }
           ]
         }
+      },
+      {
+        "id": "en-IN-strong",
+        "label": "Indien prononcé",
+        "prompt": "Indian English (Indian vocabulary and expressions, natural Indian English phrasing)",
+        "voices": {
+          "female": [
+            {
+              "azure": "hi-IN-KavyaNeural"
+            },
+            {
+              "azure": "hi-IN-SwaraNeural"
+            },
+            {
+              "azure": "hi-IN-AnanyaNeural"
+            }
+          ],
+          "male": [
+            {
+              "azure": "hi-IN-AaravNeural"
+            },
+            {
+              "azure": "hi-IN-MadhurNeural"
+            },
+            {
+              "azure": "hi-IN-KunalNeural"
+            }
+          ]
+        }
       }
     ],
     "es": [
