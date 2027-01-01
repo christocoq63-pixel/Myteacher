@@ -1,0 +1,83 @@
+// Expressions pour débuter, anglais : niveau 1 (A1) et niveau 2 (A2), 30 par niveau (contenu original MyTeacher).
+// # identifiant | genre (word / expression) | titre
+// terme | traduction | définition en anglais simple | phrase avec {réponse/variante} | note facultative
+
+# en-a1-e01 | expression | Faire connaissance
+Nice to meet you | Enchanté(e) | you say this when you meet a person for the first time | Hi, I'm Paul. Nice to {meet} you! |
+How are you? | Comment vas-tu ? | you ask this to know if a person is well | Hello Anna! How {are} you today? |
+Where are you from? | D'où viens-tu ? | you ask this to know a person's country or city | Where are you {from}? I'm from Spain. |
+How old are you? | Quel âge as-tu ? | you ask this to know a person's age | How {old} are you? I'm thirty. | L'âge se dit avec « be » : I am thirty, jamais « I have thirty ».
+to live in | habiter à, en | to have your home in a place | I {live} in Paris with my family. |
+See you tomorrow | À demain | you say this when you will meet the person again the next day | Goodbye, Tom. {See} you tomorrow! |
+
+# en-a1-e02 | expression | Se faire comprendre
+I don't understand | Je ne comprends pas | you say this when something is not clear to you | Sorry, I don't {understand} this question. |
+Can you repeat, please? | Pouvez-vous répéter, s'il vous plaît ? | you say this when you want to hear something again | I can't hear you. Can you {repeat} that, please? |
+more slowly | plus lentement | not so fast | You speak very fast. Can you speak more {slowly}, please? |
+What does it mean? | Qu'est-ce que ça veut dire ? | you ask this when you see a new word | I don't know this word. What does it {mean}? | Après « does », le verbe ne prend pas de -s.
+How do you say...? | Comment dit-on… ? | you ask this when you need a word in English | How do you {say} "bonjour" in English? |
+I don't know | Je ne sais pas | you say this when you do not have the answer | Where is Tom? I'm sorry, I don't {know}. |
+
+# en-a1-e03 | expression | Au café et au restaurant
+I'd like | je voudrais | a polite way to say "I want" | {I'd/I would} like a coffee, please. | « I'd » est la forme courte de « I would ».
+something to drink | quelque chose à boire | water, tea or juice, for example | I'm thirsty. Can I have something to {drink}? |
+How much is it? | C'est combien ? | you ask this to know the price | I like this cake. How {much} is it? It's three pounds. |
+the bill, please | l'addition, s'il vous plaît | you say this when you want to pay in a restaurant | We are ready to pay. Can we have the {bill/check}, please? | En américain : the check.
+to be hungry | avoir faim | to want to eat | I'm very {hungry}. Let's have lunch. | Avec « be » : I am hungry, jamais « I have hungry ».
+Here you are | Voilà, tenez | you say this when you give something to a person | Can I have some water? Of course. Here you {are}. |
+
+# en-a1-e04 | expression | Ma journée
+to get up | se lever | to leave your bed in the morning | I {get} up at seven o'clock every day. |
+to have breakfast | prendre le petit-déjeuner | to eat in the morning | We {have/eat} breakfast at eight, then we go to school. |
+to go to work | aller travailler | to leave your home for your job | I {go} to work by bus. | Sans article : go to work, jamais « go to the work ».
+to go to bed | aller se coucher | to lie down for the night | It's late and I'm tired. I want to go to {bed}. |
+at the weekend | le week-end | on Saturday and Sunday | I don't work {at/on} the weekend. | En américain : on the weekend.
+every day | tous les jours | on Monday, on Tuesday, on Wednesday and all the other days | I drink coffee {every} day. |
+
+# en-a1-e05 | expression | En ville
+Excuse me | Excusez-moi | polite words before you ask a person a question in the street | {Excuse} me, where is the station, please? |
+on the left | à gauche | not on the right | The bank is not on the right. It's on the {left}. |
+next to | à côté de | at the side of something, very near | The café is {next} to the cinema. |
+Can you help me? | Pouvez-vous m'aider ? | you ask this when you have a problem | I can't open this door. Can you {help} me, please? |
+What time is it? | Quelle heure est-il ? | you ask this to know the hour | What {time} is it? It's half past two. |
+You're welcome | De rien, je vous en prie | you say this after a person says thank you | Thank you very much! You're {welcome}. |
+
+# en-a2-e01 | expression | Goûts et temps libre
+to be interested in | s'intéresser à | to want to know more about something | She is interested {in} history and old buildings. |
+to be good at | être doué pour | to do something well | My brother is very good {at} cooking. | Le verbe qui suit prend -ing : good at cooking.
+to look forward to | attendre avec impatience | to feel happy about something that will happen | I'm really looking {forward} to my holiday in Italy. | Le verbe qui suit prend -ing : I look forward to seeing you.
+I can't stand | je ne supporte pas | you say this about something you really do not like | I can't {stand} the noise in this street. |
+in my free time | pendant mon temps libre | when I am not working or studying | In my {free/spare} time, I play the guitar. |
+once a week | une fois par semaine | one time every seven days | I go swimming {once} a week, on Mondays. | Deux fois : twice a week.
+
+# en-a2-e02 | expression | Voyager
+to book a room | réserver une chambre | to ask a hotel to keep a room for you | I'd like to {book/reserve} a room for two nights, please. |
+to catch a train | prendre un train (à temps) | to get on a train before it leaves | Hurry up! We have to {catch} a train at six. |
+to miss the bus | rater le bus | to arrive too late for the bus | I got up late this morning and I {missed} the bus. | « I miss you » veut dire « tu me manques ».
+How long does it take? | Combien de temps faut-il ? | you ask this to know how many minutes or hours you need | How long does it {take} to get to the airport? |
+a return ticket | un aller-retour | a ticket to go to a place and come back | A {return/round-trip} ticket to Oxford, please. I'm coming back tonight. | En américain : a round-trip ticket.
+to get lost | se perdre | to not know where you are | We didn't have a map and we got {lost} in the old town. |
+
+# en-a2-e03 | expression | Téléphone et rendez-vous
+to call back | rappeler | to phone a person again later | I'm busy at the moment. Can I {call/phone/ring} you back later? |
+Hold on | Un instant, ne quittez pas | you say this when you want a person to wait a moment | {Hold} on, please. I'll see if she is in her office. |
+to make an appointment | prendre rendez-vous | to choose a day and a time to see a doctor, for example | I need to {make} an appointment with the dentist. | Entre amis, on dit plutôt « to meet ».
+Are you free? | Es-tu libre ? | you ask this to know if a person has time | Are you {free} on Friday evening? We could have dinner. |
+to be late | être en retard | to arrive after the right time | Sorry I'm {late}. The traffic was terrible. |
+to let someone know | prévenir quelqu'un, le tenir au courant | to give a person some information | I'm not sure yet. I'll {let} you know tomorrow. |
+
+# en-a2-e04 | expression | À la maison
+to do the shopping | faire les courses | to buy food and things for the house | I usually {do} the shopping on Saturday morning. | « To go shopping » : faire les magasins.
+to run out of | ne plus avoir de | to have no more of something | We've {run} out of milk. Can you buy some? |
+to look after | s'occuper de, garder | to take care of a person or an animal | My mother {looks} after the children on Wednesdays. | Ne pas confondre avec « to look for » : chercher.
+to turn off | éteindre | to stop a light or a machine | Please {turn/switch} off the light when you leave. | Le contraire : to turn on.
+to tidy up | ranger | to put things back in the right place | Let's {tidy/clean} up the kitchen before our friends arrive. |
+to get dressed | s'habiller | to put on your clothes | I have a shower, then I get {dressed} and leave. |
+
+# en-a2-e05 | expression | Donner son avis et réagir
+I think so | Je crois que oui | you say this when you believe the answer is yes | Is the museum open today? Yes, I think {so}. | Le contraire : I don't think so.
+It depends | Ça dépend | you say this when the answer is not always the same | Do you walk to work? It {depends}. If it rains, I take the bus. | Jamais « it's depend ».
+I agree with you | Je suis d'accord avec toi | you say this when you have the same idea as another person | You're right. I {agree} with you. | « Agree » est un verbe : jamais « I am agree ».
+What a pity! | Quel dommage ! | you say this when some news makes you a little sad | You can't come to the party? What a {pity/shame}! |
+Good luck! | Bonne chance ! | you say this to a person before an exam, for example | Your exam is tomorrow? Good {luck}! |
+Never mind | Ce n'est pas grave | you say this when a problem is not important | You forgot my book? Never {mind}. Bring it tomorrow. |

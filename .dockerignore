@@ -1,0 +1,15 @@
+# Jamais de secrets ni de fichiers lourds inutiles dans les images.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.local
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+.git
+.claude
+monprof
+monprof.git
+site-communaute
+deploy/.env
