@@ -116,10 +116,12 @@ class SessionConfig:
     memory: dict | None = None  # carnet du prof sur cet élève (table teacher_memory)
     schedule: dict | None = None  # planning et prochain rendez-vous (voir schedule.py)
     visits: list = field(default_factory=list)  # dernières séances avec ce prof, la plus récente d'abord
+    memory_failed: bool = False  # carnet illisible au début du cours : il existe peut-être, ne pas l'écraser
     activity: dict = field(default_factory=dict)  # textes lus et exercices (voir memory.load_context)
     skills: list = field(default_factory=list)  # consignes de l'administrateur (table teacher_skills)
     # Posés par le serveur de jetons (jamais par le client) :
     user_id: str | None = None  # élève Supabase
+    metrics: bool = False  # administrateur : envoyer les mesures et les coûts à l'appli
     max_seconds: int = 0  # durée max du cours (minutes restantes) ; 0 = pas de limite
 
     @property
@@ -186,6 +188,7 @@ class SessionConfig:
         uid = data.get("user_id")
         if isinstance(uid, str) and _UUID.fullmatch(uid):
             cfg.user_id = uid
+        cfg.metrics = data.get("metrics") is True
         secs = data.get("max_seconds")
         if isinstance(secs, int) and 0 < secs <= 4 * 3600:
             cfg.max_seconds = secs

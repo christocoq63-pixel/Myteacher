@@ -19,7 +19,9 @@ export type HomeProps = {
   lessons: number;
   plan: PlanView | null;
   usage: Usage | null;
-  blocked: string | null;
+  blocked: string | null; // plus de cours possible
+  practiceOpen: boolean; // exercices, vocabulaire, lecture et traducteur restent ouverts
+  late: boolean; // le serveur ne répond pas, on réessaie
   paid: 'wait' | 'ok' | 'late' | null; // retour de la page de paiement
   onSubscribe?: () => void; // absent : la vente n'est pas ouverte
   saleClosed?: boolean; // la vente n'est pas ouverte dans le pays de l'élève
@@ -231,15 +233,16 @@ function NoTeacher() {
 }
 
 /** Paiement reçu, accès terminé, ou essai bientôt fini. */
-function AccessNote({ blocked, usage, paid, onSubscribe, saleClosed, subscribed }: HomeProps) {
+function AccessNote({ blocked, practiceOpen, late, usage, paid, onSubscribe, saleClosed, subscribed }: HomeProps) {
   if (paid === 'wait') return <div className="card" role="status">{t('Paiement reçu, on ouvre ton abonnement…')}</div>;
   if (paid === 'ok' && !blocked) return <div className="card paid" role="status">{t('✓ Merci ! Ton abonnement est actif.')}</div>;
   if (paid === 'late') return <div className="card warn" role="status">{t('Ton abonnement n’apparaît pas encore. Recharge la page dans une minute ; inutile de payer une deuxième fois.')}</div>;
+  if (late && !blocked) return <div className="card warn" role="status">{t('La connexion est difficile. On réessaie tout seul…')}</div>;
   const button = onSubscribe && <button className="start" onClick={onSubscribe}>{subscribed ? t('Gérer mon abonnement') : t('Voir les abonnements')}</button>;
   if (blocked) {
     return (
       <div className="card warn access-note">
-        <p>{blocked}{usage && onSubscribe && !subscribed && <> {t('Abonne-toi pour continuer : ton prof et tes progrès sont gardés.')}</>}{usage && saleClosed && <> {t('Les abonnements ne sont pas encore ouverts dans ton pays.')}</>}</p>
+        <p>{t(blocked)}{practiceOpen && <> {t('Les exercices, le vocabulaire, la lecture et le traducteur restent ouverts.')}</>}{usage && onSubscribe && !subscribed && <> {t('Abonne-toi pour continuer : ton prof et tes progrès sont gardés.')}</>}{usage && saleClosed && <> {t('Les abonnements ne sont pas encore ouverts dans ton pays.')}</>}</p>
         {usage && button}
       </div>
     );

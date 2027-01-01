@@ -164,7 +164,11 @@ def _relationship_block(cfg: SessionConfig) -> str:
     """Ce que le prof sait de l'élève, et le ton de leur relation selon le nombre de cours."""
     mem = cfg.memory or {}
     n = int(mem.get("lessons_count") or 0)
-    if n == 0:
+    if cfg.memory_failed:
+        stage = ("Your notes about this learner cannot be read right now: you may already know each other well. Be warm and natural, "
+                 "do not present this as your first lesson, and do not pretend to remember anything. If they mention something you should know, "
+                 "say simply that you do not have your notes with you today.")
+    elif n == 0:
         stage = ("This is your FIRST lesson together. Get to know the learner warmly: their first name, why they learn the language, "
                  "what they do, what they enjoy. Ask one thing at a time, and remember it all. "
                  "If they talk about something else instead of answering, follow them: never ask the same question twice in a row.")
@@ -179,7 +183,7 @@ def _relationship_block(cfg: SessionConfig) -> str:
                  "Use your inside jokes, remind them how far they have come, and adapt to their moods and habits.")
     lines = [
         "",
-        f"YOUR RELATIONSHIP WITH THIS LEARNER ({n} previous lesson{'s' if n != 1 else ''} together):",
+        "YOUR RELATIONSHIP WITH THIS LEARNER:" if cfg.memory_failed else f"YOUR RELATIONSHIP WITH THIS LEARNER ({n} previous lesson{'s' if n != 1 else ''} together):",
         f"- {stage}",
         "- Closeness means warmth, care and shared references, like a favourite teacher: never flirt, never romantic or sexual,",
         "  no guilt-tripping, no pressure to come back. If they share something sensitive, be kind and do not push.",
@@ -344,6 +348,8 @@ def _hello(cfg: SessionConfig) -> str:
     part = clock.moment(cfg)
     seen, today = clock.last_seen(cfg), clock.visits_today(cfg)
     name = "Use their first name if your notebook has it; do not introduce yourself again. "
+    if not seen and cfg.memory_failed:
+        return f"Greet the learner warmly in the target language, with the greeting that fits the {part}, without introducing yourself. "
     if not seen:
         return f"Greet the learner warmly in the target language, with the greeting that fits the {part}, and introduce yourself by name in one short sentence. "
     if today:

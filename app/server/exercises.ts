@@ -10,6 +10,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { type AccessEnv, fetchUsage, verifyUser } from './access.ts';
+import { overLimit } from './limits.ts';
 import { varietyRule } from './variant.ts';
 
 // Haiku 5.5 : rapide et peu coûteux, suffisant pour des exercices courts.
@@ -110,6 +111,8 @@ export async function generateExercises(
 
   const errors = await recentErrors(cfg, who, lang);
   if (errors.length === 0) return { status: 200, body: { exercises: [], categories: [], errorsCount: 0 } };
+  const over = overLimit(who, { exercises: 1 });
+  if (over) return { status: 429, body: { error: over } };
   const chosen = pickErrors(errors, await seriesSince(cfg, who, lang, errors[0].created_at));
   const categories = [...new Set(chosen.map((e) => e.category))];
   const examples = chosen
@@ -173,6 +176,8 @@ export async function checkAnswer(
   if (normalize(answer) === normalize(ex.data.answer)) {
     return { status: 200, body: { correct: true, feedback: '' } };
   }
+  const over = overLimit(who, { answers: 1 });
+  if (over) return { status: 429, body: { error: over } };
   const client = new Anthropic({ apiKey });
   const res = await client.messages.parse({
     model: MODEL,

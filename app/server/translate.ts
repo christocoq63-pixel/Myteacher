@@ -9,6 +9,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import extra from '../../shared/translator.json' with { type: 'json' };
 import { type AccessEnv, fetchUsage, verifyUser } from './access.ts';
+import { overLimit } from './limits.ts';
 import { varietyRule } from './variant.ts';
 
 const MODEL = 'claude-haiku-5-5';
@@ -26,12 +27,13 @@ const STT: Record<string, string> = {
 
 type Result = { status: number; body: unknown };
 
-async function refuse(cfg: AccessEnv, authHeader: string | undefined): Promise<Result | null> {
+async function refuse(cfg: AccessEnv, authHeader: string | undefined, amounts: Parameters<typeof overLimit>[1]): Promise<Result | null> {
   const userId = await verifyUser(cfg, authHeader);
   if (!userId) return { status: 401, body: { error: 'Connecte-toi pour utiliser le traducteur.' } };
   const usage = await fetchUsage(cfg, userId);
   if (!usage || usage.status !== 'active') return { status: 402, body: { error: 'Ton essai ou ton abonnement est terminé.' } };
-  return null;
+  const over = overLimit(userId, amounts);
+  return over ? { status: 429, body: { error: over } } : null;
 }
 
 export async function translate(cfg: AccessEnv, apiKey: string, authHeader: string | undefined, body: Record<string, unknown>): Promise<Result> {
@@ -40,7 +42,7 @@ export async function translate(cfg: AccessEnv, apiKey: string, authHeader: stri
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   if (!from || !to || from === to || !text) return { status: 400, body: { error: 'Requête invalide' } };
   if (text.length > MAX_CHARS) return { status: 400, body: { error: `Texte trop long (${MAX_CHARS} caractères au plus).` } };
-  const no = await refuse(cfg, authHeader);
+  const no = await refuse(cfg, authHeader, { translate: 1 });
   if (no) return no;
 
   const client = new Anthropic({ apiKey });
@@ -85,7 +87,7 @@ async function listen(key: string, type: string, audio: Buffer, languages: Recor
 export async function transcribe(cfg: AccessEnv, key: string, authHeader: string | undefined, lang: string | null, other: string | null, type: string, audio: Buffer): Promise<Result> {
   const language = lang ? STT[lang] : undefined;
   if (!lang || !language || !audio.length || !/^audio\/[\w.+-]+(;.*)?$/.test(type)) return { status: 400, body: { error: 'Son invalide' } };
-  const no = await refuse(cfg, authHeader);
+  const no = await refuse(cfg, authHeader, { transcribe: 1, audio_bytes: audio.length });
   if (no) return no;
 
   const second = other ? STT[other] : undefined;

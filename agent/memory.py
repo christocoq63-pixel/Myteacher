@@ -42,6 +42,23 @@ def _headers(key: str) -> dict:
     return {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
 
 
+async def read_notebook(http: aiohttp.ClientSession, url: str, key: str, cfg: SessionConfig) -> tuple[bool, dict | None]:
+    """Carnet de ce prof sur cet élève : (lu ou non, carnet). « Pas lu » n'est pas « pas de carnet »."""
+    path = f"{url}/rest/v1/teacher_memory?user_id=eq.{cfg.user_id}&teacher=eq.{cfg.teacher}&select=*"
+    for attempt in range(2):
+        try:
+            async with http.get(path, headers=_headers(key)) as res:
+                if res.status < 300:
+                    rows = await res.json()
+                    return True, rows[0] if rows else None
+                log.warning("Lecture du carnet impossible (HTTP %s)", res.status)
+        except Exception:
+            log.warning("Lecture du carnet impossible", exc_info=True)
+        if attempt == 0:
+            await asyncio.sleep(0.3)
+    return False, None
+
+
 async def load_context(cfg: SessionConfig) -> tuple[dict | None, list[dict], dict]:
     """Mémoire de ce prof pour cet élève, skills qui le concernent, textes lus et exercices."""
     sb = _supabase()
@@ -69,8 +86,11 @@ async def load_context(cfg: SessionConfig) -> tuple[dict | None, list[dict], dic
                     log.warning("Lecture %s impossible", table, exc_info=True)
                     return []
 
-            mem_rows, skills, reads, sessions, errors, vocab, vocab_results, vocab_sets, levels, visits = await asyncio.gather(
-                get(f"teacher_memory?user_id=eq.{cfg.user_id}&teacher=eq.{cfg.teacher}&select=*"),
+            async def notebook() -> tuple[bool, dict | None]:
+                return await read_notebook(http, url, key, cfg) if cfg.user_id else (True, None)
+
+            (read, memory), skills, reads, sessions, errors, vocab, vocab_results, vocab_sets, levels, visits = await asyncio.gather(
+                notebook(),
                 get(f"teacher_skills?{skills_q}", personal=False),
                 get(f"reading_history?{mine}&select=title,excerpt,read_at&order=read_at.desc&limit=12"),
                 get(f"exercise_sessions?{mine}&select=*&order=created_at.desc&limit=3"),
@@ -90,8 +110,9 @@ async def load_context(cfg: SessionConfig) -> tuple[dict | None, list[dict], dic
             )
     except Exception:
         log.warning("Mémoire / skills indisponibles", exc_info=True)
+        cfg.memory_failed = True
         return None, [], {}
-    memory = mem_rows[0] if mem_rows else None
+    cfg.memory_failed = not read
     # Ce qui est nouveau l'est depuis la dernière fois qu'ils se sont vus, même brièvement.
     cfg.visits = visits
     seen = clock.last_seen(cfg, memory)
@@ -358,6 +379,14 @@ async def update_memory(cfg: SessionConfig, old: dict | None, transcript: list[t
     if not (sb and cfg.user_id) or len(learner_turns) < 2:
         return 0.0
     url, key = sb
+    # Le carnet est relu maintenant : il a pu changer, ou être illisible au début du cours.
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=4)) as http:
+        read, current = await read_notebook(http, url, key, cfg)
+    if read:
+        old = current
+    elif cfg.memory_failed:
+        log.error("Carnet de %s jamais lu pendant ce cours : laissé tel quel pour ne pas l'effacer", cfg.teacher)
+        return 0.0
     data, cost = await summarize(cfg, old, transcript, said_at)
     if not data:
         return cost

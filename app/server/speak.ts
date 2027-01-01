@@ -9,6 +9,7 @@
 import catalog from '../../shared/teachers.json' with { type: 'json' };
 import extra from '../../shared/translator.json' with { type: 'json' };
 import { type AccessEnv, fetchUsage, verifyUser } from './access.ts';
+import { overLimit } from './limits.ts';
 
 type Voice = { aura?: string; azure: string };
 type Accent = { id: string; voices: Record<string, Voice[]> };
@@ -41,6 +42,7 @@ async function deepgram(key: string, model: string, text: string, speed: string)
   const url = new URL('https://api.deepgram.com/v1/speak');
   url.searchParams.set('model', model);
   url.searchParams.set('encoding', 'mp3');
+  url.searchParams.set('mip_opt_out', 'true'); // comme pendant les cours
   if (speed !== '1') url.searchParams.set('speed', speed);
   const res = await fetch(url, {
     method: 'POST',
@@ -87,6 +89,8 @@ export async function speak(cfg: AccessEnv, keys: SpeakKeys, authHeader: string 
   if (!userId) return { status: 401, error: 'Connecte-toi pour écouter les textes.' };
   const usage = await fetchUsage(cfg, userId);
   if (!usage || usage.status !== 'active') return { status: 402, error: 'Ton essai ou ton abonnement est terminé.' };
+  const over = overLimit(userId, { speak_chars: text.length });
+  if (over) return { status: 429, error: over };
 
   let audio: Buffer | null = null;
   if (body.tts === 'deepgram' && voice.aura && keys.deepgram) audio = await deepgram(keys.deepgram, voice.aura, text, speed);

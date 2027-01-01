@@ -83,7 +83,7 @@ export function sanitizeChoice(input: unknown): SessionChoice {
 }
 
 /** Infos de séance ajoutées par le serveur (jamais par le client). */
-export type LessonGrant = { userId: string; maxSeconds: number; llm: string; timezone: string };
+export type LessonGrant = { userId: string; maxSeconds: number; llm: string; timezone: string; metrics: boolean };
 
 export async function createSessionToken(
   choice: SessionChoice,
@@ -91,14 +91,15 @@ export async function createSessionToken(
   identity: string,
   grant: LessonGrant,
 ): Promise<string> {
-  const roomName = `cours-${crypto.randomUUID()}`;
+  // Le prof retrouve à ce nom les autres cours ouverts par l'élève, et les ferme (agent/guard.py).
+  const roomName = `cours-${grant.userId}-${crypto.randomUUID()}`;
   const at = new AccessToken(creds.apiKey, creds.apiSecret, { identity, ttl: '1h' });
   at.addGrant({ room: roomName, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true });
   at.roomConfig = new RoomConfiguration({
     agents: [new RoomAgentDispatch({
         agentName: AGENT_NAME,
         // user_id / max_seconds : posés ici côté serveur, l'agent leur fait confiance.
-        metadata: JSON.stringify({ ...choice, llm: grant.llm, timezone: grant.timezone, user_id: grant.userId, max_seconds: grant.maxSeconds }),
+        metadata: JSON.stringify({ ...choice, llm: grant.llm, timezone: grant.timezone, user_id: grant.userId, max_seconds: grant.maxSeconds, metrics: grant.metrics }),
       })],
   });
   return at.toJwt();

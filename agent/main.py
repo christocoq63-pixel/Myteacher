@@ -32,6 +32,7 @@ from accounts import record_lesson, update_lesson_cost
 from interview import conduct, greeting_instructions, interview_instructions
 from schedule import load_schedule, publisher, schedule_tools, voice_config, wrap_up_instructions, booking_question, closing_block
 from memory import load_context, record_vocabulary_use, update_memory
+from guard import allow
 from config import LANGUAGES, LLMS, MAX_ENDPOINTING_DELAY, SessionConfig, env, parse_speed
 from corrections import PRICE_IN, PRICE_OUT, Corrector, record_errors
 from costs import CostTracker
@@ -49,7 +50,8 @@ SPEED_TOPIC = "prof.speed"
 # ─── Fabrication des briques selon la config ─────────────────────────────────
 
 def make_stt(cfg: SessionConfig):
-    return deepgram.STT(model="nova-3", language=LANGUAGES[cfg.lang]["stt"])
+    # mip_opt_out : la voix de l'élève ne sert pas à améliorer les modèles de Deepgram.
+    return deepgram.STT(model="nova-3", language=LANGUAGES[cfg.lang]["stt"], mip_opt_out=True)
 
 
 def make_llm(cfg: SessionConfig):
@@ -74,7 +76,7 @@ def make_tts(cfg: SessionConfig):
             language=lang["eleven"],
         )
     elif cfg.tts == "deepgram" and voice.get("aura"):
-        tts = deepgram.TTS(model=voice["aura"])
+        tts = deepgram.TTS(model=voice["aura"], mip_opt_out=True)
     else:
         if cfg.tts == "deepgram":
             log.info("Pas de voix Aura-2 pour %s / %s : voix Azure utilisée", cfg.teacher, cfg.accent)
@@ -123,6 +125,11 @@ server = AgentServer(setup_fnc=prewarm)
 @server.rtc_session(agent_name="prof")
 async def entrypoint(ctx: JobContext) -> None:
     cfg = SessionConfig.from_metadata(ctx.job.metadata)
+    if not await allow(ctx, cfg):
+        log.info("Plus de minutes : cours refusé")
+        await ctx.delete_room(ctx.job.room.name)
+        ctx.shutdown(reason="plus de minutes")
+        return
     if cfg.interview:
         cfg.schedule = await load_schedule(cfg)
     else:
@@ -159,7 +166,7 @@ async def entrypoint(ctx: JobContext) -> None:
     def _on_metrics(ev: MetricsCollectedEvent) -> None:
         metrics.log_metrics(ev.metrics)
         latency = tracker.on_metrics(ev.metrics)
-        if latency is not None:
+        if latency is not None and cfg.metrics:  # les coûts ne regardent que l'administrateur
             asyncio.create_task(publish(tracker.to_json(latency)))
 
     # Corrections écrites : vérifiées en parallèle, sans retarder la voix du prof.
@@ -264,7 +271,7 @@ async def entrypoint(ctx: JobContext) -> None:
             vcfg = voice_config(cfg)
             if vcfg is cfg:
                 return {}
-            return {"tts": make_tts(vcfg), "stt": deepgram.STT(model="nova-3", language="multi")}
+            return {"tts": make_tts(vcfg), "stt": deepgram.STT(model="nova-3", language="multi", mip_opt_out=True)}
 
         asyncio.create_task(conduct(ctx, session, prof, cfg, transcript, tracker, planning_voice))
         return

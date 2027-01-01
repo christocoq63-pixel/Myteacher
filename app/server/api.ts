@@ -6,7 +6,7 @@
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { accessEnvFrom, canStudy, checkAccess, hasSecondTeacher } from './access.ts';
-import { adminMe, adminMemory, adminSettings, adminSkills, adminStudents, teacherBrain } from './admin.ts';
+import { adminMe, adminMemory, adminSettings, adminSkills, adminStudents, isAdmin, teacherBrain } from './admin.ts';
 import { billingAction, billingEnvFrom, billingInfo, billingWebhook } from './billing.ts';
 import { company } from './company.ts';
 import { checkAnswer, generateExercises } from './exercises.ts';
@@ -263,11 +263,12 @@ export function createApiHandler(env: Record<string, string | undefined>) {
       return send(502, { error: `Supabase injoignable : ${e instanceof Error ? e.message : e}` });
     }
     const identity = `eleve-${result.userId.slice(0, 8)}-${crypto.randomUUID().slice(0, 4)}`;
+    const [llm, metrics] = await Promise.all([teacherBrain(access), isAdmin(access, result.userId)]);
     const jwt = await createSessionToken(
       choice,
       { apiKey: LIVEKIT_API_KEY, apiSecret: LIVEKIT_API_SECRET },
       identity,
-      { userId: result.userId, maxSeconds: result.maxSeconds, llm: await teacherBrain(access), timezone: sanitizeTimezone((parsed as Record<string, unknown> | null)?.timezone) },
+      { userId: result.userId, maxSeconds: result.maxSeconds, llm, metrics, timezone: sanitizeTimezone((parsed as Record<string, unknown> | null)?.timezone) },
     );
     send(200, { serverUrl: LIVEKIT_URL, token: jwt, choice, maxSeconds: result.maxSeconds });
   }

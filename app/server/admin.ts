@@ -43,6 +43,16 @@ async function adminId(cfg: AccessEnv, authHeader: string | undefined): Promise<
   return rows.length ? userId : null;
 }
 
+/** Cet élève est-il administrateur ? Dans le doute, non. */
+export async function isAdmin(cfg: AccessEnv, userId: string): Promise<boolean> {
+  try {
+    const res = await rest(cfg, `app_admins?user_id=eq.${encodeURIComponent(userId)}&select=user_id`);
+    return res.ok && ((await res.json()) as unknown[]).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 export async function adminMe(cfg: AccessEnv, authHeader: string | undefined): Promise<AdminResult> {
   return { status: 200, body: { admin: Boolean(await adminId(cfg, authHeader)) } };
 }

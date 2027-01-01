@@ -141,14 +141,20 @@ export async function fetchUsage(): Promise<{ usage: Usage | null; blocked?: str
   return data;
 }
 
-/** Réglages du cours mémorisés dans le profil de l'élève. */
+/** Réglages du cours mémorisés dans le profil de l'élève. Échoue si on n'a pas pu les lire : ce n'est pas « aucun réglage ». */
 export async function loadSettings(userId: string): Promise<Record<string, string> | null> {
   if (!supabase) return null;
-  const { data } = await supabase.from('profiles').select('settings').eq('id', userId).maybeSingle();
+  const { data, error } = await supabase.from('profiles').select('settings').eq('id', userId).maybeSingle();
+  if (error) throw new Error(error.message);
   return (data?.settings as Record<string, string> | undefined) ?? null;
 }
 
-export async function saveSettings(userId: string, settings: Record<string, string>): Promise<void> {
+/** N'enregistre que ce qui a changé depuis `base` : un autre appareil ou l'administrateur a pu modifier le reste. */
+export async function saveSettings(userId: string, settings: Record<string, string>, base: Record<string, string>): Promise<void> {
   if (!supabase) return;
-  await supabase.from('profiles').update({ settings }).eq('id', userId);
+  const changed = Object.entries(settings).filter(([k, v]) => base[k] !== v);
+  if (!changed.length) return;
+  const current = (await loadSettings(userId)) ?? {};
+  const { error } = await supabase.from('profiles').update({ settings: { ...current, ...Object.fromEntries(changed) } }).eq('id', userId);
+  if (error) throw new Error(error.message);
 }

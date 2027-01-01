@@ -13,7 +13,7 @@ import {
 import { AnimatedPortrait } from './AnimatedPortrait';
 import { CATEGORY_LABELS } from './categories';
 import { LocalAudioTrack, RemoteAudioTrack, Room, RoomEvent } from 'livekit-client';
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { type Choice, speedLabel } from './choices';
 import { Icon } from './Icon';
 import { SpeedSlider } from './SpeedSlider';
@@ -26,12 +26,15 @@ import { scenarioById } from './scenarios';
 import { VoiceGraph } from './VoiceGraph';
 import { locale, rich, t } from './i18n';
 
+/** Fin du cours : terminé (ou coupé), ou prof jamais arrivé. */
+type Over = 'ended' | 'absent';
 export type Reading = { title: string; text: string };
 
 type Props = {
   choice: Choice;
   scenario?: string;
   reading?: Reading | null; // texte lu dans « Lecture » dont l'élève veut discuter
+  measures?: boolean; // administrateur : latence, réseau et coût du cours
   onSpeed?: (speed: string) => void;
   onEnd: () => void;
 };
@@ -48,13 +51,15 @@ export const STATE_LABEL: Record<string, string> = {
   failed: 'Erreur',
 };
 
-export function SessionScreen({ choice: current, scenario = '', reading = null, onSpeed, onEnd }: Props) {
+export function SessionScreen({ choice: current, scenario = '', reading = null, measures = false, onSpeed, onEnd }: Props) {
   // Réglages figés au début du cours : changer la vitesse ne doit pas relancer la connexion.
   const [choice] = useState(current);
   const room = useMemo(() => new Room({ adaptiveStream: true, dynacast: true }), []);
   const [error, setError] = useState<string | null>(null);
   const [connected, setConnected] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
+  const [over, setOver] = useState<Over | null>(null); // le cours s'est arrêté sans que l'élève le demande
+  const stop = useCallback((why: Over) => setOver((o) => o ?? why), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,14 +85,21 @@ export function SessionScreen({ choice: current, scenario = '', reading = null, 
         if (!cancelled) setError(e instanceof Error ? e.message : String(e));
       }
     })();
-    const onDisconnected = () => setConnected(false);
+    const onDisconnected = () => {
+      setConnected(false);
+      if (!cancelled) stop('ended');
+    };
     room.on(RoomEvent.Disconnected, onDisconnected);
     return () => {
       cancelled = true;
       room.off(RoomEvent.Disconnected, onDisconnected);
       room.disconnect();
     };
-  }, [room, choice, scenario, reading]);
+  }, [room, choice, scenario, reading, stop]);
+  // Le prof est parti : on libère aussi le micro.
+  useEffect(() => {
+    if (over) void room.disconnect();
+  }, [over, room]);
 
   return (
     <RoomContext.Provider value={room}>
@@ -97,6 +109,11 @@ export function SessionScreen({ choice: current, scenario = '', reading = null, 
             <p>{t('Impossible de démarrer le cours : {erreur}', { erreur: error })}</p>
             <button onClick={onEnd}>{t('Retour')}</button>
           </div>
+        ) : over ? (
+          <div className="card session-over" role="status">
+            <p>{over === 'ended' ? t('Le cours est terminé.') : t('{prof} n’est pas disponible pour le moment. Réessaie dans un instant.', { prof: teacherById(choice.teacher).name })}</p>
+            <button className="start" onClick={onEnd}>{t('Retour')}</button>
+          </div>
         ) : (
           <>
             {micError && (
@@ -104,7 +121,7 @@ export function SessionScreen({ choice: current, scenario = '', reading = null, 
                 {t('Micro indisponible. Autorise-le dans la barre d’adresse du navigateur, puis touche le bouton du micro.')}
               </div>
             )}
-            <Classroom choice={choice} speed={current.speed} onSpeed={onSpeed} scenario={scenario} reading={reading} connected={connected} onEnd={onEnd} />
+            <Classroom choice={choice} speed={current.speed} onSpeed={onSpeed} scenario={scenario} reading={reading} connected={connected} measures={measures} onEnd={onEnd} onOver={stop} />
           </>
         )}
         <RoomAudioRenderer />
@@ -121,7 +138,9 @@ function Classroom({
   scenario,
   reading,
   connected,
+  measures,
   onEnd,
+  onOver,
 }: {
   choice: Choice;
   speed: string;
@@ -129,10 +148,21 @@ function Classroom({
   scenario: string;
   reading: Reading | null;
   connected: boolean;
+  measures: boolean;
   onEnd: () => void;
+  onOver: (why: Over) => void;
 }) {
   const sc = scenarioById(scenario);
-  const { state, audioTrack, videoTrack } = useVoiceAssistant();
+  const { state, audioTrack, videoTrack, agent } = useVoiceAssistant();
+  // Le prof n'arrive pas (25 s), ou il est parti : temps écoulé, cours ouvert ailleurs, panne.
+  const here = Boolean(agent);
+  const [met, setMet] = useState(false);
+  if (here && !met) setMet(true);
+  useEffect(() => {
+    if (!connected || here) return;
+    const timer = window.setTimeout(() => onOver(met ? 'ended' : 'absent'), met ? 4000 : 25_000);
+    return () => window.clearTimeout(timer);
+  }, [connected, here, met, onOver]);
   const volume = useTrackVolume(audioTrack);
   const { localParticipant, isMicrophoneEnabled } = useLocalParticipant();
   const [use3D, setUse3D] = useState(true);
@@ -195,11 +225,11 @@ function Classroom({
           >
             {melody ? t('Masquer la mélodie de ma voix') : t('Voir la mélodie de ma voix')}
           </button>
-          <details>
+          {measures && <details>
             <summary>{t('Mesures techniques')}</summary>
             <MetricsPanel />
             <NetworkPanel track={audioTrack?.publication?.track} />
-          </details>
+          </details>}
         </section>
 
         <footer className="controls">

@@ -10,6 +10,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import { type AccessEnv, fetchUsage, verifyUser } from './access.ts';
+import { overLimit } from './limits.ts';
 import { findArticle, TOPIC_IDS } from './sources.ts';
 import { varietyRule } from './variant.ts';
 
@@ -57,6 +58,8 @@ export async function simplify(cfg: AccessEnv, apiKey: string, authHeader: strin
   if (!lang || !text) return { status: 400, body: { error: 'Requête invalide' } };
   const who = await authorize(cfg, authHeader);
   if (typeof who !== 'string') return who;
+  const over = overLimit(who, { simplify: 1 });
+  if (over) return { status: 429, body: { error: over } };
 
   const client = new Anthropic({ apiKey });
   const res = await client.messages.parse({
@@ -90,6 +93,8 @@ export async function explainWord(cfg: AccessEnv, apiKey: string, authHeader: st
   if (!lang || !word.trim()) return { status: 400, body: { error: 'Requête invalide' } };
   const who = await authorize(cfg, authHeader);
   if (typeof who !== 'string') return who;
+  const over = overLimit(who, { word: 1 });
+  if (over) return { status: 429, body: { error: over } };
 
   const client = new Anthropic({ apiKey });
   const res = await client.messages.parse({

@@ -84,6 +84,10 @@ function WithDetails({ session }: { session: Session }) {
   return <Home session={session} details={details ?? null} onDetails={setDetails} />;
 }
 
+const pause = (ms: number) => new Promise((r) => window.setTimeout(r, ms));
+/** Attente avant un nouvel essai : 2, 4, 8, 16 puis 30 secondes. */
+const retryDelay = (n: number) => Math.min(30_000, 2000 * 2 ** n);
+
 /** Langue de l'interface et des explications ; la langue à apprendre, si elle n'est pas encore choisie, doit être différente. */
 function withNative(p: Prefs, ui: Ui): Prefs {
   const lang = p.choice.lang === ui ? (ui === 'en' ? 'es' : 'en') : p.choice.lang;
@@ -129,10 +133,32 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   const [askUi, setAskUi] = useState(false); // compte sans réglages : la langue de l'interface d'abord
   const [wish, setWish] = useState<string | null>(null); // langue repérée dans le traducteur, pour un 2e prof
   const saveTimer = useRef<number | undefined>(undefined);
+  const synced = useRef<Record<string, string> | null>(null); // réglages connus du compte ; null = pas encore lus, donc rien n'est enregistré
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const [settingsLate, setSettingsLate] = useState(false); // réglages du compte pas encore lus, on réessaie
+  const [usageLate, setUsageLate] = useState(false); // minutes pas encore lues, on réessaie
+  const usageTimer = useRef<number | undefined>(undefined);
 
   // Réglages mémorisés dans le compte (suivent l'élève d'un appareil à l'autre).
   useEffect(() => {
-    void Promise.all([loadSettings(userId).catch(() => null), loadUsedTeachers().catch(() => [])]).then(([saved, used]) => {
+    let stopped = false;
+    // Sans les vrais réglages, on n'en déduit rien : ceux de l'appareil écraseraient ceux du compte.
+    const settings = async () => {
+      for (let n = 0; !stopped; n++) {
+        try {
+          return await loadSettings(userId);
+        } catch {
+          if (stopped) break;
+          setSettingsLate(true);
+          await pause(retryDelay(n));
+        }
+      }
+      return null;
+    };
+    void Promise.all([settings(), loadUsedTeachers().catch(() => [])]).then(([saved, used]) => {
+      if (stopped) return;
+      setSettingsLate(false);
+      synced.current = saved ?? {};
       const has = saved && Object.keys(saved).length > 0;
       let next = prefs;
       if (has) next = readPrefs(saved);
@@ -151,6 +177,9 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       setUsedTeachers(used);
       setLoaded(true);
     });
+    return () => {
+      stopped = true;
+    };
   }, [userId]); // eslint-disable-line react-hooks/exhaustive-deps -- une seule fois par compte
 
   useEffect(() => {
@@ -161,16 +190,28 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
     void loadPlan().then(setPlan);
   }, []);
 
-  const refreshUsage = useCallback(() => {
+  const refreshUsage = useCallback((tries: unknown = 0) => {
+    const n = typeof tries === 'number' ? tries : 0;
+    window.clearTimeout(usageTimer.current);
     fetchUsage()
       .then((r) => {
+        setUsageLate(false);
         setUsage(r.usage);
         if (r.second_teacher !== undefined) setSecond(r.second_teacher);
         setBlocked(r.blocked ?? null);
       })
-      .catch((e) => setBlocked(e instanceof Error ? e.message : String(e)));
+      .catch(() => {
+        // Une coupure n'est pas un refus : on garde ce qu'on sait, le serveur vérifie de toute façon avant chaque cours.
+        setUsageLate(true);
+        window.clearTimeout(usageTimer.current);
+        usageTimer.current = window.setTimeout(() => refreshUsageRef.current(n + 1), retryDelay(n));
+      });
   }, []);
-  useEffect(refreshUsage, [refreshUsage]);
+  const refreshUsageRef = useRef(refreshUsage);
+  useEffect(() => {
+    refreshUsage();
+    return () => window.clearTimeout(usageTimer.current);
+  }, [refreshUsage]);
 
   // Abonnement ; au retour de Stripe, on le relit tout de suite sans attendre son message au serveur.
   useEffect(() => {
@@ -224,8 +265,25 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   const save = (next: Prefs) => {
     setPrefs(next);
     storeLocalPrefs(next);
+    saveSoon(toSettings(next));
+  };
+  const saveSoon = (settings: Record<string, string>, n = 0) => {
+    if (!synced.current) return; // réglages du compte pas encore lus : ils remplaceront ceux de l'appareil
     window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => void saveSettings(userId, toSettings(next)), 800);
+    const mine = window.setTimeout(() => {
+      // L'un après l'autre : un enregistrement lent ne doit pas effacer le suivant.
+      saving.current = saving.current.then(async () => {
+        const base = synced.current ?? {};
+        try {
+          await saveSettings(userId, settings, base);
+          synced.current = { ...base, ...settings };
+        } catch {
+          // Échec : on réessaie, sauf si un changement plus récent attend déjà.
+          if (saveTimer.current === mine) saveSoon(settings, n + 1);
+        }
+      });
+    }, n ? retryDelay(n - 1) : 800);
+    saveTimer.current = mine;
   };
   const pickTeacher = (id: string) => {
     setChoosing(false);
@@ -262,6 +320,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   // Ceux qui ont déjà suivi des cours ne sont pas bloqués.
   // Le créole n'a pas d'entretien : avoir choisi son prof suffit.
   const locked = loaded && levels?.length === 0 && usedTeachers.length === 0 && !courses.some((c) => !canInterview(c.lang));
+  const noTalk = Boolean(blocked);
   const openInterview = () => setInInterview(true);
   if (askUi) {
     return (
@@ -312,6 +371,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
         choice={choice}
         scenario={scenario}
         reading={reading}
+        measures={isAdmin}
         onSpeed={(speed) => updateAll({ speed })}
         onEnd={() => {
           setInSession(false);
@@ -333,7 +393,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       <ScenariosScreen
         langLabel={langLabel}
         level={choice.level}
-        disabled={Boolean(blocked)}
+        disabled={noTalk}
         onBack={() => setInScenarios(false)}
         onStart={(sc) => {
           setScenario(sc.id);
@@ -429,7 +489,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
 
   const account = <button className="round" aria-label={t('Mon compte')} onClick={() => setInAccount(true)}><Icon name="user" size={20} /></button>;
   const other = courses.find((c) => c.lang !== choice.lang); // son autre cours
-  if (!courses.length && !(loaded && levelsReady)) return <main className="setup"><p className="lead">{t('Chargement…')}</p></main>;
+  if (!courses.length && !(loaded && levelsReady)) return <main className="setup"><p className="lead">{t('Chargement…')}</p>{settingsLate && <p className="card warn" role="status">{t('La connexion est difficile. On réessaie tout seul…')}</p>}</main>;
   if ((picked === false && !locked) || choosing) {
     return (
       <main className="setup">
@@ -443,7 +503,7 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
             : choosing === 'add' ? t('Il t’enseignera une autre langue. Tu peux avoir 2 profs au maximum.')
               : t('Ton nouveau prof continue dans la même langue : {langue}.', { langue: langInText(choice.lang) })}
         </p>
-        {blocked && <div className="card warn">{blocked}</div>}
+        {blocked && <div className="card warn">{t(blocked)}</div>}
         <TeacherPicker selected={picked && choosing !== 'add' ? choice.teacher : ''} used={usedTeachers}
           exclude={choosing === 'add' ? choice.teacher : allCourses.find((c) => c.lang !== choice.lang)?.teacher} onPick={pickTeacher} />
       </main>
@@ -453,19 +513,21 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
   const accents = accentsFor(choice.lang);
   const teacher = teacherById(choice.teacher);
   const accentLabel = accents.length > 1 ? t(accents.find((a) => a.id === choice.accent)?.label ?? '') : undefined;
-  const off = Boolean(blocked);
+  // Plus de minutes, mais essai ou abonnement en cours : seuls les cours à l'oral s'arrêtent.
+  const practiceOff = noTalk && usage?.status !== 'active';
+  const offFor = { talk: noTalk, practice: practiceOff, always: false };
   const tiles: HomeTile[] = [];
-  const tile = (id: string, icon: HomeTile['icon'], label: string, hint: string, onClick: () => void, always = false) => tiles.push({ id, icon, label, hint, onClick: locked && id !== 'admin' ? openInterview : onClick, off: off && !always });
-  if (other) tile('course', 'user', t('{langue} avec {prof}', { langue: langName(other.lang), prof: teacherById(other.teacher).name }), t('Ton autre prof'), () => switchTo(other), true);
-  if (canInterview(choice.lang) && levels && !assessmentFor(choice.lang)) tile('level', 'target', t('Trouver mon niveau'), t('{n} minutes', { n: INTERVIEW_MINUTES }), openInterview);
-  tile('scenarios', 'mask', t('Mises en situation'), t('Jeux de rôle'), () => setInScenarios(true));
+  const tile = (id: string, icon: HomeTile['icon'], label: string, hint: string, onClick: () => void, kind: keyof typeof offFor = 'practice') => tiles.push({ id, icon, label, hint, onClick: locked && id !== 'admin' ? openInterview : onClick, off: offFor[locked && kind === 'practice' ? 'talk' : kind] });
+  if (other) tile('course', 'user', t('{langue} avec {prof}', { langue: langName(other.lang), prof: teacherById(other.teacher).name }), t('Ton autre prof'), () => switchTo(other), 'always');
+  if (canInterview(choice.lang) && levels && !assessmentFor(choice.lang)) tile('level', 'target', t('Trouver mon niveau'), t('{n} minutes', { n: INTERVIEW_MINUTES }), openInterview, 'talk');
+  tile('scenarios', 'mask', t('Mises en situation'), t('Jeux de rôle'), () => setInScenarios(true), 'talk');
   tile('vocabulary', 'words', t('Vocabulaire'), t('Mots et expressions'), () => setInVocabulary(true));
   if (choice.lang !== 'mfe') tile('errors', 'pen', t('Mes erreurs'), t('Exercices de tes cours'), () => setInExercises(true));
   if (choice.lang !== 'mfe') tile('reading', 'book', t('Lecture'), t('Vrais articles'), () => setInReader(true));
   tile('translator', 'translate', t('Traducteur'), t('À l’oral ou à l’écrit'), () => setInTranslator(true));
-  if (second && courses.length > 0 && courses.length < MAX_COURSES) tile('course', 'user', t('Ajouter un 2e prof'), t('Pour une autre langue'), () => setChoosing('add'), true);
-  if (plan) tile('plan', 'calendar', t('Mon planning'), t('Jours et heure'), () => setInPlan(true), true);
-  if (isAdmin) tile('admin', 'gear', t('Adminis\u00adtration'), t('Élèves et réglages'), () => setInAdmin(true), true);
+  if (second && courses.length > 0 && courses.length < MAX_COURSES) tile('course', 'user', t('Ajouter un 2e prof'), t('Pour une autre langue'), () => setChoosing('add'), 'always');
+  if (plan) tile('plan', 'calendar', t('Mon planning'), t('Jours et heure'), () => setInPlan(true), 'always');
+  if (isAdmin) tile('admin', 'gear', t('Adminis\u00adtration'), t('Élèves et réglages'), () => setInAdmin(true), 'always');
 
   return (
     <HomeLook
@@ -478,6 +540,8 @@ function Home({ session, details, onDetails }: { session: Session; details: Stud
       plan={plan}
       usage={usage}
       blocked={blocked}
+      practiceOpen={!practiceOff}
+      late={settingsLate || usageLate}
       paid={paid}
       onSubscribe={canSubscribe ? () => setInSubscribe(true) : undefined}
       saleClosed={!canSubscribe && Boolean(billing?.closed)}
